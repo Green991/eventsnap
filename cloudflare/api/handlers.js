@@ -255,6 +255,13 @@ export function createHandlers(deps) {
   }
 
   // ---- summary ---------------------------------------------------------------
+  const labeled = async (label, promise) => {
+    try { return await promise; } catch (error) {
+      throw new BackendError('internal',
+        `Resumen: falló ${label}: ${error?.message || error?.code || 'error'}`);
+    }
+  };
+
   const adminGetSummary = adminCallable(
     'adminGetSummary',
     [],
@@ -279,26 +286,26 @@ export function createHandlers(deps) {
         storageR2,
         activeInvitations,
       ] = await Promise.all([
-        countOf(users),
-        countOf(users.where('suspended', '==', true)),
-        countOf(events),
-        countOf(events.where('status', '==', 'closed')),
-        countOf(events.where('status', '==', 'archived')),
-        countOf(photos),
-        countOf(photos.where('type', '==', 'photo')),
-        countOf(photos.where('type', '==', 'image')),
-        countOf(photos.where('type', '==', 'video')),
-        countOf(photos.where('status', '==', 'pending')),
-        countOf(photos.where('status', '==', 'hidden')),
-        sumSizeMB(photos),
-        sumSizeMB(photos.where('mediaProvider', '==', 'firebase')),
-        sumSizeMB(photos.where('mediaProvider', '==', 'r2')),
-        countOf(
+        labeled('users', countOf(users)),
+        labeled('suspendedUsers', countOf(users.where('suspended', '==', true))),
+        labeled('events', countOf(events)),
+        labeled('closedEvents', countOf(events.where('status', '==', 'closed'))),
+        labeled('archivedEvents', countOf(events.where('status', '==', 'archived'))),
+        labeled('media', countOf(photos)),
+        labeled('photoCount', countOf(photos.where('type', '==', 'photo'))),
+        labeled('imageCount', countOf(photos.where('type', '==', 'image'))),
+        labeled('videos', countOf(photos.where('type', '==', 'video'))),
+        labeled('pendingMedia', countOf(photos.where('status', '==', 'pending'))),
+        labeled('hiddenMedia', countOf(photos.where('status', '==', 'hidden'))),
+        labeled('storageTotal', sumSizeMB(photos)),
+        labeled('storageFirebase', sumSizeMB(photos.where('mediaProvider', '==', 'firebase'))),
+        labeled('storageR2', sumSizeMB(photos.where('mediaProvider', '==', 'r2'))),
+        labeled('activeInvitations', countOf(
           db
             .collection('invitation_codes')
             .where('active', '==', true)
             .where('expiresAt', '>', timestampFromMillis(now()))
-        ),
+        )),
       ]);
       return {
         result: {
