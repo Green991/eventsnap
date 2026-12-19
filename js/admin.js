@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
+  getRedirectResult,
   signOut
 } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
 import { callBackend } from './api-client.js';
@@ -1214,4 +1215,10 @@ async function handleUser(user) {
 $('adminSignInBtn').addEventListener('click', signIn);
 $('deniedSignOutBtn').addEventListener('click', () => signOut(auth));
 $('adminSignOutBtn').addEventListener('click', () => signOut(auth));
+getRedirectResult(auth).catch((error) => {
+  console.error('Redirect login failed', error);
+  signInError.textContent = 'No se pudo completar el acceso con Google. '
+    + 'Inténtalo de nuevo.';
+  signInError.classList.remove('hidden');
+});
 onAuthStateChanged(auth, handleUser);

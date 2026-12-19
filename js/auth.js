@@ -4,6 +4,7 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
+  getRedirectResult,
   signOut
 } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
 import {
@@ -211,6 +212,9 @@ async function loginWithGoogle() {
   }
 }
 
+getRedirectResult(auth).catch((error) => {
+  console.error('Redirect login failed', error);
+});
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
   if (!user) {

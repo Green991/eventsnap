@@ -7,7 +7,11 @@ import { getFirestore } from "https://www.gstatic.com/firebasejs/9.23.0/firebase
 // media lives in Cloudflare R2, Firebase Storage is not used)
 const firebaseConfig = {
     apiKey: "AIzaSyCdSDG9oWNl02PqBt3t0fNtIwceNHyuFmU",
-    authDomain: "eventsnap-fefcc.firebaseapp.com",
+    // Same-domain auth handler (proxied by vercel.json /__/auth/*) so
+    // redirect sign-in survives Chrome third-party storage partitioning.
+    authDomain: window.location.hostname.endsWith('.vercel.app')
+      ? window.location.hostname
+      : "eventsnap-fefcc.firebaseapp.com",
     projectId: "eventsnap-fefcc",
     messagingSenderId: "382256300419",
     appId: "1:382256300419:web:104428bae4a45fab3ab6b6"
