@@ -20,7 +20,6 @@ FIREBASE_PROJECT_ID = "eventsnap-fefcc"
 JOBS_DRY_RUN = "true"
 # Bootstrap único del dueño: al entrar en /admin con esta cuenta verificada
 # se concede el claim admin. Quitar esta var tras el primer acceso.
-BOOTSTRAP_ADMIN_EMAIL = "eventsnap.contacto@gmail.com"
 
 # Mismo bucket que usa el Worker de subidas (eventsnapr2); el binding
 # permite borrar objetos R2 sin claves S3 ni secretos extra.

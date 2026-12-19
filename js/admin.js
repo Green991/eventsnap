@@ -255,7 +255,15 @@ function noteBackendState(error) {
 }
 
 async function callAdmin(name, data = {}) {
-  return callBackend(name, data, auth.currentUser);
+  diag(`api ${name}: inicio`);
+  try {
+    const result = await callBackend(name, data, auth.currentUser);
+    diag(`api ${name}: OK`);
+    return result;
+  } catch (error) {
+    diagError(`api ${name}: error`, error);
+    throw error;
+  }
 }
 
 /* ------------------------------------------------------------------ */
