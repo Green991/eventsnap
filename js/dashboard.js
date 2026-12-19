@@ -68,6 +68,8 @@ const saveEventDateBtn = document.getElementById('saveEventDateBtn');
 const clearEventDateBtn = document.getElementById('clearEventDateBtn');
 const moderationSelect = document.getElementById('moderationSelect');
 const moderationStatus = document.getElementById('moderationStatus');
+const galleryUploadsSelect = document.getElementById('galleryUploadsSelect');
+const galleryUploadsStatus = document.getElementById('galleryUploadsStatus');
 const closeEventBtn = document.getElementById('closeEventBtn');
 const archiveEventBtn = document.getElementById('archiveEventBtn');
 const reopenEventBtn = document.getElementById('reopenEventBtn');
@@ -1122,6 +1124,7 @@ createEventForm.addEventListener('submit', async (e) => {
             event_date: eventDate,
             status: 'active',
             moderation_mode: 'off',
+            allow_gallery_uploads: false,
             created_at: serverTimestamp()
         };
 
@@ -1306,6 +1309,7 @@ function syncEventSettingsUI(event) {
     }
     if (editEventDate) editEventDate.value = isValidEventDate(event.event_date) ? event.event_date : '';
     if (moderationSelect) moderationSelect.value = normalizeModerationMode(event.moderation_mode);
+    if (galleryUploadsSelect) galleryUploadsSelect.value = event.allow_gallery_uploads === true ? 'on' : 'off';
     if (closeEventBtn) closeEventBtn.classList.toggle('hidden', status !== 'active');
     if (archiveEventBtn) archiveEventBtn.classList.toggle('hidden', status === 'archived');
     if (reopenEventBtn) reopenEventBtn.classList.toggle('hidden', status === 'active');
@@ -1374,6 +1378,25 @@ moderationSelect?.addEventListener('change', async () => {
             : 'No se pudo guardar; se ha restaurado el ajuste anterior.';
     }
     moderationSelect.disabled = false;
+});
+
+galleryUploadsSelect?.addEventListener('change', async () => {
+    if (!currentEvent) return;
+    const allowed = galleryUploadsSelect.value === 'on';
+    galleryUploadsSelect.disabled = true;
+    if (galleryUploadsStatus) galleryUploadsStatus.textContent = 'Guardando…';
+    const ok = await updateCurrentEvent(
+        { allow_gallery_uploads: allowed },
+        allowed ? 'Subidas desde galería permitidas' : 'Solo capturas al momento'
+    );
+    if (galleryUploadsStatus) {
+        galleryUploadsStatus.textContent = ok
+            ? (allowed
+                ? 'Los invitados podrán elegir fotos y vídeos de su galería.'
+                : 'Los invitados solo podrán hacer fotos y grabar vídeos al momento.')
+            : 'No se pudo guardar; se ha restaurado el ajuste anterior.';
+    }
+    galleryUploadsSelect.disabled = false;
 });
 
 saveEventDateBtn?.addEventListener('click', async () => {

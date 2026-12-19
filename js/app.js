@@ -117,6 +117,15 @@ async function init() {
         currentEventId = resolved.eventId;
         diag('invitado: evento resuelto', { slug: resolved.slug });
         currentEventData = resolved.eventData;
+        const galleryAllowed = currentEventData?.allow_gallery_uploads === true;
+        galleryBtn?.classList.toggle('hidden', !galleryAllowed);
+        const galleryHint = document.getElementById('galleryHint');
+        if (galleryHint) {
+            galleryHint.textContent = galleryAllowed
+                ? 'Puedes elegir hasta 20 fotos o vídeos cortos (máx. 6 s) de una vez.'
+                : 'Haz la foto o graba el vídeo en el momento: así todo queda espontáneo 📸';
+        }
+        diag('invitado: galería permitida', { galleryAllowed });
 
         // Apply Theme
         applyTheme(currentEventData);
@@ -374,6 +383,7 @@ async function uploadGalleryPhoto(item) {
             onProgress: (progress) => { item.progress = progress; renderUploadQueue(); }
         });
         await createMediaDocument({
+            source: 'gallery',
             uploadResult, mediaType: 'video', mimeType: mime,
             fileSizeBytes: videoFile.size,
             durationSec: Math.min(MAX_VIDEO_DURATION_SEC, Number(durationSec.toFixed(2))),
@@ -405,12 +415,13 @@ async function uploadGalleryPhoto(item) {
         onProgress: (progress) => { item.progress = progress; renderUploadQueue(); }
     });
     await createMediaDocument({
+        source: 'gallery',
         uploadResult, mediaType: 'photo', mimeType: 'image/jpeg',
         fileSizeBytes: imageFile.size, durationSec: null, hasAudio: null
     });
 }
 
-async function createMediaDocument({ uploadResult, mediaType, mimeType, fileSizeBytes, durationSec, hasAudio }) {
+async function createMediaDocument({ uploadResult, mediaType, mimeType, fileSizeBytes, durationSec, hasAudio, source = 'capture' }) {
     const mediaDoc = {
         url: uploadResult.downloadURL,
         mediaUrl: uploadResult.downloadURL,
@@ -426,7 +437,8 @@ async function createMediaDocument({ uploadResult, mediaType, mimeType, fileSize
         mediaProvider: uploadResult.provider,
         // Contrato Fase 1: las reglas lo exigirán.
         status: initialMediaStatus(),
-        featured: false
+        featured: false,
+        source
     };
     if (mediaType === 'video') mediaDoc.hasAudio = Boolean(hasAudio);
     const ref = await addDoc(collection(db, 'events', currentEventId, 'photos'), mediaDoc);

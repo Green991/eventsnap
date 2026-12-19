@@ -72,7 +72,7 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'name', 'slug', 'theme', 'owner_uid', 'media_provider',
           'wall_photo_duration_sec', 'created_at',
-          'event_date', 'status', 'moderation_mode'
+          'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads'
         ])
         && data.keys().hasAll([
           'name', 'slug', 'theme', 'owner_uid', 'media_provider',
@@ -92,7 +92,9 @@ service cloud.firestore {
         && (!('event_date' in data) || validEventDate(data.event_date))
         && (!('status' in data) || data.status in ['active', 'closed', 'archived'])
         && (!('moderation_mode' in data)
-          || data.moderation_mode in ['off', 'approval']);
+          || data.moderation_mode in ['off', 'approval'])
+        && (!('allow_gallery_uploads' in data)
+          || data.allow_gallery_uploads is bool);
     }
 
     function eventAcceptsUploads(event) {
@@ -139,7 +141,7 @@ service cloud.firestore {
       let commonKeys = [
         'url', 'mediaUrl', 'uploader', 'createdAt', 'expiresAt',
         'retentionDays', 'type', 'durationSec', 'mimeType', 'sizeMB',
-        'path', 'mediaProvider', 'status', 'featured'
+        'path', 'mediaProvider', 'status', 'featured', 'source'
       ];
       let photoKeys = data.keys().hasOnly(commonKeys)
         && data.keys().hasAll(commonKeys);
@@ -151,6 +153,12 @@ service cloud.firestore {
         && !ownerSuspended(event)
         && data.featured == false
         && data.status == requiredInitialMediaStatus(event)
+        // Product rule: spontaneous capture only, unless the host has
+        // explicitly allowed gallery uploads for this event.
+        && (data.source == 'capture'
+          || (data.source == 'gallery'
+            && 'allow_gallery_uploads' in event
+            && event.allow_gallery_uploads == true))
         && ((data.type == 'photo' && photoKeys)
           || (data.type == 'video' && videoKeys))
         && data.uploader is string
@@ -272,12 +280,12 @@ service cloud.firestore {
         && isHost()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'theme', 'media_provider', 'wall_photo_duration_sec',
-          'event_date', 'status', 'moderation_mode'
+          'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads'
         ])
         && request.resource.data.keys().hasOnly(
           resource.data.keys().concat([
             'name', 'theme', 'media_provider', 'wall_photo_duration_sec',
-            'event_date', 'status', 'moderation_mode'
+            'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads'
           ])
         )
         && (!('name' in request.resource.data)
@@ -298,6 +306,8 @@ service cloud.firestore {
           || request.resource.data.status in ['active', 'closed', 'archived'])
         && (!('moderation_mode' in request.resource.data)
           || request.resource.data.moderation_mode in ['off', 'approval'])
+        && (!('allow_gallery_uploads' in request.resource.data)
+          || request.resource.data.allow_gallery_uploads is bool)
         && request.resource.data.slug == resource.data.slug
         && request.resource.data.owner_uid == resource.data.owner_uid
         && (!('created_at' in resource.data)
