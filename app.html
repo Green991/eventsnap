@@ -49,13 +49,6 @@
             <p id="nameHint" class="field-hint">Aparecerá junto a tus fotos. Lo recordaremos solo en este dispositivo.</p>
           </div>
 
-          <div class="privacy-notice" id="privacyNotice" role="note">
-            <strong>Antes de subir:</strong> tus fotos las verá el anfitrión y pueden proyectarse en la
-            pantalla del evento. Se conservarán durante 30 días.
-            <span id="moderationNotice" class="hidden">En este evento, el anfitrión revisa cada foto
-            antes de proyectarla, así que puede tardar un poco en aparecer en pantalla.</span>
-            Consulta la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.
-          </div>
 
           <div class="guest-actions">
             <button class="btn btn-primary" id="takeBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3.5"/></svg> Hacer foto</button>
@@ -66,6 +59,7 @@
             <button class="btn secondary" id="switchCameraBtn" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg> Cambiar cámara</button>
           </div>
 
+          <p class="privacy-mini">Al subir, aceptas que tus fotos se compartan con el anfitrión y puedan proyectarse en el evento. <details class="privacy-details"><summary>Más info</summary><span>Se conservarán durante 30 días. <span id="moderationNotice" class="hidden">En este evento el anfitrión revisa cada foto antes de proyectarla, así que puede tardar un poco en aparecer en pantalla.</span> Consulta la <a href="/privacidad.html" target="_blank" rel="noopener">política de privacidad</a>.</span></details></p>
           <input class="hidden" id="cameraInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" capture="environment" aria-label="Hacer una foto con la cámara">
           <input class="hidden" id="galleryInput" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime" multiple aria-label="Elegir fotos de la galería">
 

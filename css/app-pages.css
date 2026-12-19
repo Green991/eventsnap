@@ -424,3 +424,7 @@ body.wall-page :focus-visible { outline-color: #e9cf7a; }
   .photo-frame, .main-image, .wall-controls, .storage-bar { transition: none !important; }
   .photo-frame.breaking { animation: none; }
 }
+
+.privacy-mini { font-size: .78rem; color: var(--muted, #6b6252); text-align: center; margin-top: .75rem; }
+.privacy-details { display: inline; }
+.privacy-details summary { display: inline; cursor: pointer; text-decoration: underline; }
