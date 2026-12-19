@@ -1,404 +1,310 @@
-﻿<!DOCTYPE html>
-<html class="light" lang="es"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>EventSnap - Panel de Control</title>
-<link href="data:," rel="icon"/>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Playfair+Display:wght@600;700&amp;display=swap" rel="stylesheet"/>
-<script id="tailwind-config">
-tailwind.config = {
-    darkMode: "class",
-    theme: {
-        extend: {
-            colors: {
-                "surface-dim": "#dcd9d9", "primary-fixed": "#ffe088", "inverse-surface": "#303030",
-                "surface-tint": "#735c00", "tertiary-fixed-dim": "#c8c6c3", "on-tertiary-fixed-variant": "#474744",
-                "on-tertiary-container": "#454543", "surface-container-low": "#f6f3f2",
-                "on-secondary-container": "#78603e", "secondary-container": "#fedeb2",
-                "surface-container-highest": "#e4e2e1", "surface-bright": "#fcf9f8",
-                "outline-variant": "#d0c5af", "on-primary-fixed-variant": "#574500", "background": "#fcf9f8",
-                "primary-container": "#d4af37", "on-secondary": "#ffffff", "on-background": "#1b1c1c",
-                "error-container": "#ffdad6", "tertiary": "#5e5e5c", "on-secondary-fixed-variant": "#584323",
-                "surface-variant": "#e4e2e1", "surface-container-high": "#eae7e7", "outline": "#7f7663",
-                "on-error-container": "#93000a", "error": "#ba1a1a", "tertiary-container": "#b4b3af",
-                "surface": "#fcf9f8", "secondary-fixed-dim": "#e0c298", "tertiary-fixed": "#e4e2de",
-                "secondary": "#725b38", "on-surface": "#1b1c1c", "on-error": "#ffffff",
-                "surface-container": "#f0eded", "primary": "#735c00", "on-primary-container": "#554300",
-                "on-secondary-fixed": "#281800", "surface-container-lowest": "#ffffff",
-                "primary-fixed-dim": "#e9c349", "on-surface-variant": "#4d4635", "on-tertiary": "#ffffff",
-                "secondary-fixed": "#fedeb2", "inverse-on-surface": "#f3f0f0", "on-primary": "#ffffff",
-                "inverse-primary": "#e9c349", "on-tertiary-fixed": "#1b1c1a", "on-primary-fixed": "#241a00"
-            },
-            borderRadius: { DEFAULT: "0.25rem", lg: "0.5rem", xl: "0.75rem", full: "9999px" },
-            spacing: { "margin-desktop": "64px", gutter: "24px", "container-max": "1200px", unit: "8px", "margin-mobile": "20px" },
-            fontFamily: { "display-lg-mobile": ["Playfair Display"], "display-lg": ["Playfair Display"], "body-md": ["Inter"], "body-lg": ["Inter"], "headline-sm": ["Playfair Display"], "label-sm": ["Inter"], "label-md": ["Inter"], "headline-md": ["Playfair Display"] },
-            fontSize: { "display-lg-mobile": ["32px", { lineHeight: "1.2", fontWeight: "700" }], "display-lg": ["48px", { lineHeight: "1.2", letterSpacing: "-0.02em", fontWeight: "700" }], "body-md": ["16px", { lineHeight: "1.6", fontWeight: "400" }], "body-lg": ["18px", { lineHeight: "1.6", fontWeight: "400" }], "headline-sm": ["24px", { lineHeight: "1.4", fontWeight: "600" }], "label-sm": ["12px", { lineHeight: "1.2", letterSpacing: "0.08em", fontWeight: "600" }], "label-md": ["14px", { lineHeight: "1.2", letterSpacing: "0.05em", fontWeight: "500" }], "headline-md": ["32px", { lineHeight: "1.3", fontWeight: "600" }] }
-        }
-    }
-}
-</script>
-<style>
-body { background-color: #FAFAFD; }
-.glass-panel { background: rgba(255, 253, 249, 0.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(235, 235, 235, 0.5); }
-.soft-shadow { box-shadow: 0 10px 40px -10px rgba(44, 44, 44, 0.04); }
-.hover-scale { transition: transform 0.3s ease; }
-.hover-scale:hover { transform: scale(1.02); }
-.masonry-grid { column-count: 1; column-gap: 1.5rem; }
-@media (min-width: 768px) { .masonry-grid { column-count: 2; } }
-@media (min-width: 1024px) { .masonry-grid { column-count: 3; } }
-.masonry-item { break-inside: avoid; margin-bottom: 1.5rem; }
-
-/* Functional overrides */
-.hidden { display: none; }
-.toast {
-    position: fixed; right: 20px; bottom: 20px; z-index: 9999;
-    background: #0f172a; color: #fff; border-radius: 10px;
-    padding: 0.75rem 1rem; box-shadow: 0 10px 20px rgba(0,0,0,0.2);
-    max-width: 320px; font-size: 0.9rem;
-}
-.toast.error { background: #b91c1c; }
-.lightbox-media-container img, .lightbox-media-container video {
-    max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; display: block;
-}
-.media-badge {
-    position: absolute; top: 0.5rem; left: 0.5rem; z-index: 3;
-    background: rgba(15,23,42,0.72); color: #fff;
-    border-radius: 999px; padding: 0.18rem 0.5rem; font-size: 0.72rem; font-weight: 600;
-    backdrop-filter: blur(2px);
-}
-.delete-btn {
-    background: rgba(255,255,255,0.2); color: white;
-    border: 1px solid rgba(255,255,255,0.4); backdrop-filter: blur(4px);
-    border-radius: 6px; padding: 6px 10px; cursor: pointer; font-size: 0.9rem; transition: all 0.2s;
-}
-.delete-btn:hover { background: #ef4444; border-color: #ef4444; }
-.photo-card {
-    position: relative; border-radius: 1rem; overflow: hidden;
-    box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); background: #fff;
-    transition: all 0.3s ease; cursor: pointer;
-}
-.photo-card:hover { transform: translateY(-4px) scale(1.02); box-shadow: 0 10px 15px -3px rgba(0,0,0,0.15); z-index: 10; }
-.photo-card img, .photo-card video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.photo-card video { background: #0f172a; }
-.photo-card .photo-info {
-    position: absolute; bottom: 0; left: 0; right: 0;
-    padding: 1rem 0.75rem;
-    background: linear-gradient(to top, rgba(0,0,0,0.8), transparent);
-    color: white; display: flex; justify-content: space-between; align-items: flex-end;
-    opacity: 0; transition: opacity 0.2s;
-}
-.photo-card:hover .photo-info { opacity: 1; }
-.media-lightbox {
-    position: fixed; inset: 0; background: rgba(2,6,23,0.92);
-    z-index: 1200; display: flex; align-items: center;
-    justify-content: center; gap: 1rem; padding: 1rem;
-}
-.lightbox-stage { width: min(1024px, 86vw); max-height: 90vh; display: flex; flex-direction: column; align-items: center; gap: 0.8rem; }
-.lightbox-media-container { width: 100%; height: min(74vh, 760px); display: flex; align-items: center; justify-content: center; border-radius: 1rem; overflow: hidden; background: rgba(15,23,42,0.6); border: 1px solid rgba(148,163,184,0.35); }
-.lightbox-meta { width: 100%; display: flex; justify-content: space-between; align-items: center; color: #e2e8f0; font-size: 0.9rem; }
-.lightbox-close, .lightbox-nav { border: 1px solid rgba(255,255,255,0.3); background: rgba(15,23,42,0.7); color: #fff; border-radius: 999px; width: 44px; height: 44px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; font-size: 1.2rem; transition: transform .2s ease,background .2s ease; }
-.lightbox-close:hover, .lightbox-nav:hover { transform: scale(1.05); background: rgba(30,41,59,0.85); }
-.lightbox-close { position: absolute; top: 1rem; right: 1rem; }
-.form-group { margin-bottom: 1.5rem; }
-.form-label { display: block; margin-bottom: 0.5rem; font-weight: 600; color: #1e293b; font-size: 0.95rem; font-family: Inter, sans-serif; }
-.input-field { width: 100%; padding: 0.875rem 1rem; font-size: 1rem; border: 1px solid #e2e8f0; border-radius: 0.75rem; outline: none; transition: all 0.2s; background: #f8fafc; color: #0f172a; font-family: Inter, sans-serif; box-sizing: border-box; }
-.input-field:focus { border-color: #3b82f6; background: white; box-shadow: 0 0 0 4px rgba(59,130,246,0.1); }
-.theme-selector { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 0.75rem; }
-.theme-option { border: 2px solid #e2e8f0; border-radius: 1rem; padding: 1.5rem; cursor: pointer; transition: all 0.2s; text-align: center; background: #f8fafc; }
-.theme-option:hover { border-color: #94a3b8; transform: translateY(-2px); }
-.theme-option.selected { border-color: #d4af37; background-color: #fffbeb; box-shadow: 0 0 0 4px rgba(212,175,55,0.15); }
-.theme-option input { display: none; }
-.storage-container { background: #f1f5f9; border-radius: 999px; height: 1.25rem; width: 100%; overflow: hidden; margin: 1rem 0 0.5rem; box-shadow: inset 0 2px 4px rgba(0,0,0,0.05); }
-.storage-bar { background: linear-gradient(90deg, #d4af37, #735c00); height: 100%; width: 0%; transition: width 0.8s cubic-bezier(0.4,0,0.2,1); border-radius: 999px; }
-#qrCodeImg { display: block; max-width: 150px; border-radius: 1rem; border: 4px solid white; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-.inline-editor { margin-top: 0.8rem; padding: 0.75rem; border: 1px solid #e2e8f0; border-radius: 12px; background: #f8fafc; max-width: 420px; }
-.inline-editor-actions { margin-top: 0.6rem; display: flex; gap: 0.5rem; }
-@media (max-width: 768px) {
-    .media-lightbox { gap: 0.45rem; padding: 0.55rem; }
-    .lightbox-stage { width: min(100%,100vw); max-height: 100vh; }
-    .lightbox-media-container { height: min(70vh,560px); }
-    .lightbox-close, .lightbox-nav { width: 40px; height: 40px; font-size: 1rem; }
-    .toast { right: 10px; left: 10px; max-width: none; bottom: 10px; }
-    .theme-selector { grid-template-columns: 1fr; }
-}
-/* Theme radio cards */
-.theme-radio-input:checked + .theme-radio-card {
-    border-color: #d4af37;
-    background-color: rgba(212, 175, 55, 0.05);
-}
-.theme-radio-input:checked + .theme-radio-card .theme-radio-check {
-    border-color: #735c00;
-    background-color: #d4af37;
-}
-.theme-radio-input:checked + .theme-radio-card .theme-radio-dot {
-    opacity: 1;
-}
-</style>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panel de control — EventSnap</title>
+<meta name="description" content="Gestiona tu evento EventSnap: enlace y QR para invitados, Live Wall, moderación y galería.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/design-system.css">
+<link rel="stylesheet" href="/css/main.css">
+<link rel="stylesheet" href="/css/app-pages.css">
 </head>
-<body class="font-body-md text-on-surface antialiased min-h-screen">
+<body class="dashboard-page">
 
-<!-- TOP HEADER -->
-<header class="flex items-center justify-between bg-surface/80 backdrop-blur-md fixed top-0 left-0 right-0 z-40 shadow-sm px-5 md:px-margin-desktop py-3 border-b border-outline-variant/20">
-    <div class="flex items-center gap-4">
-        <h1 class="font-display-lg-mobile md:font-display-lg text-primary text-xl tracking-tight">EventSnap</h1>
-        <select id="eventSelector" class="hidden bg-surface-container-low border border-outline-variant rounded-lg px-3 py-1.5 text-xs md:text-sm font-label-md text-on-surface focus:outline-none focus:border-primary"></select>
-    </div>
-    <div class="flex items-center gap-3">
-        <button id="createNewEventBtn" class="hidden bg-primary-container text-on-primary-container px-4 py-1.5 rounded-full font-label-md text-xs hover:scale-[1.02] transition-transform shadow-sm flex items-center gap-1">
-            <span class="material-symbols-outlined text-[16px]">add</span>
-            <span class="hidden md:inline">Nuevo Evento</span>
-        </button>
-        <span id="userEmail" class="hidden md:block font-label-md text-on-surface-variant">Usuario</span>
-        <span id="userEmailMobile" class="md:hidden font-label-sm text-on-surface-variant text-xs"></span>
-        <button id="logoutBtn" class="text-on-surface-variant hover:text-primary transition-colors p-1.5 rounded-full hover:bg-surface-container-low" title="Cerrar sesion">
-            <span class="material-symbols-outlined">logout</span>
-        </button>
-    </div>
+<header class="dash-header">
+  <div class="dash-brand">
+    <h1>EventSnap</h1>
+    <label class="sr-only" for="eventSelector">Evento activo</label>
+    <select id="eventSelector" aria-label="Evento activo" class="hidden"></select>
+  </div>
+  <div class="dash-header-actions">
+    <button id="createNewEventBtn" type="button" class="btn btn-primary btn-compact hidden"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Nuevo evento</button>
+    <span id="userEmail" class="dash-user">Usuario</span>
+    <span id="userEmailMobile" class="sr-only"></span>
+    <button id="logoutBtn" type="button" class="btn btn-ghost btn-compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg> Salir</button>
+  </div>
 </header>
 
-<!-- MOBILE SELECTOR (hidden, for JS sync) -->
-<select id="eventSelectorMobile" class="hidden"></select>
+<!-- Selector móvil oculto: lo sincroniza dashboard.js -->
+<select id="eventSelectorMobile" class="hidden" aria-hidden="true" tabindex="-1"></select>
 
-<!-- MAIN -->
-<main class="flex-1 pt-14 md:pt-16 px-5 md:px-margin-desktop pb-32 md:pb-12 max-w-[900px] mx-auto w-full">
-    <!-- LOADING -->
-    <div id="loadingSection" class="text-center py-24">
-        <div class="animate-spin w-10 h-10 border-4 border-primary-container border-t-primary rounded-full mx-auto mb-4"></div>
-        <p class="font-body-md text-on-surface-variant">Cargando tu panel...</p>
+<main class="dash-main">
+  <div id="loadingSection" class="dash-loading" role="status">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Cargando tu panel…</p>
+  </div>
+
+  <div id="mainContent" class="hidden">
+
+    <div id="emptyDashboardState" class="dash-empty empty-state hidden">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+      <h2>Todavía no tienes eventos</h2>
+      <p>Crea tu primer evento y comparte el QR con tus invitados.</p>
+      <button id="emptyCreateEventBtn" type="button" class="btn btn-primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> Crear mi primer evento</button>
     </div>
 
-    <!-- MAIN CONTENT (hidden initially) -->
-    <div id="mainContent" class="hidden">
-
-        <!-- EMPTY STATE -->
-        <div id="emptyDashboardState" class="hidden text-center py-16">
-            <span class="material-symbols-outlined text-6xl text-outline mb-4">event_available</span>
-            <h2 class="font-headline-md text-on-surface mb-2">Todav&iacute;a no tienes eventos</h2>
-            <p class="font-body-md text-on-surface-variant mb-8">Crea tu primer evento y comparte el QR con tus invitados.</p>
-            <button id="emptyCreateEventBtn" type="button" class="bg-primary-container text-on-primary-container px-8 py-3 rounded-full font-label-md hover:scale-105 transition-transform shadow-sm">+ Crear mi primer evento</button>
-        </div>
-
-        <!-- CREATE EVENT SECTION -->
-        <div id="createEventSection" class="hidden max-w-2xl mx-auto my-8">
-            <div class="glass-panel rounded-2xl p-8 soft-shadow">
-                <h2 class="font-headline-md text-headline-md text-on-surface mb-2 text-center">Crea tu Evento</h2>
-                <p class="font-body-md text-body-md text-on-surface-variant text-center mb-8">Configura tu &aacute;lbum compartido en segundos.</p>
-                <form id="createEventForm">
-                    <div class="form-group">
-                        <label class="form-label">Nombre del Evento</label>
-                        <input type="text" id="eventName" class="input-field" placeholder="Ej: Boda de Ana y Carlos" required>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">URL del Evento (Slug)</label>
-                        <div style="display:flex; align-items:center; gap:0.5rem;">
-                            <span class="text-on-surface-variant text-sm" style="white-space:nowrap;">eventsnap.app/e/</span>
-                            <input type="text" id="eventSlug" class="input-field" placeholder="ana-y-carlos" style="margin:0;" required>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label class="form-label">Elige un Tema</label>
-                        <div class="theme-selector">
-                            <label class="theme-option selected" onclick="this.querySelector('input').click(); document.querySelectorAll(&quot;.theme-option&quot;).forEach(el=>el.classList.remove(&quot;selected&quot;)); this.classList.add(&quot;selected&quot;);">
-                                <input type="radio" name="eventTheme" value="wedding" checked>
-                                <div style="font-size:1.5rem;">💍</div>
-                                <div style="font-weight:600;">Boda / Elegante</div>
-                            </label>
-                            <label class="theme-option" onclick="this.querySelector('input').click(); document.querySelectorAll(&quot;.theme-option&quot;).forEach(el=>el.classList.remove(&quot;selected&quot;)); this.classList.add(&quot;selected&quot;);">
-                                <input type="radio" name="eventTheme" value="gym">
-                                <div style="font-size:1.5rem;">💪</div>
-                                <div style="font-weight:600;">Gimnasio / Sport</div>
-                            </label>
-                        </div>
-                    </div>
-                    <div style="display:flex; gap:0.75rem; margin-top:2rem;">
-                        <button type="submit" class="flex-1 bg-primary text-on-primary px-8 py-3 rounded-full font-label-md hover:scale-[1.02] transition-transform shadow-sm">Crear Evento ✨</button>
-                        <button type="button" id="cancelCreateEventBtn" class="border border-outline text-on-surface px-6 py-3 rounded-full font-label-md hover:bg-surface-container-low transition-colors">Cancelar</button>
-                    </div>
-                </form>
+    <div id="createEventSection" class="create-wrap hidden">
+      <div class="card dash-card">
+        <h2>Crea tu evento</h2>
+        <p class="lede">Configura tu álbum compartido en segundos.</p>
+        <form id="createEventForm">
+          <div class="form-group field">
+            <label for="eventName">Nombre del evento</label>
+            <input type="text" id="eventName" class="input-field" placeholder="Ej.: Boda de Ana y Carlos" maxlength="80" required>
+          </div>
+          <div class="form-group field">
+            <label for="eventSlug">URL del evento (identificador)</label>
+            <div class="slug-row">
+              <span class="slug-prefix" aria-hidden="true">eventsnap.app/e/</span>
+              <input type="text" id="eventSlug" class="input-field" placeholder="ana-y-carlos" minlength="3" maxlength="60" pattern="[a-z0-9]+(?:-[a-z0-9]+)*" autocomplete="off" required aria-describedby="slugHint">
             </div>
+            <p class="field-hint" id="slugHint">Solo minúsculas, números y guiones. Será el enlace que compartas.</p>
+          </div>
+          <div class="form-group field">
+            <label for="eventDate">Fecha del evento (opcional)</label>
+            <input type="date" id="eventDate" class="input-field" aria-describedby="eventDateHint">
+            <p class="field-hint" id="eventDateHint">Se mostrará a tus invitados y en el cartel imprimible. Puedes cambiarla después.</p>
+          </div>
+          <fieldset class="form-group">
+            <legend class="form-label">Elige un tema</legend>
+            <div class="theme-selector">
+              <label class="theme-option selected">
+                <input type="radio" name="eventTheme" value="wedding" checked>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="14" r="6"/><circle cx="15" cy="14" r="6"/><path d="m12 3 2 3h-4Z" stroke-linejoin="round"/></svg><span class="theme-name">Boda / Elegante</span>
+              </label>
+              <label class="theme-option">
+                <input type="radio" name="eventTheme" value="gym">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v6a6 6 0 0 1-12 0Z"/><path d="M12 16v3M8 22h8M12 19c-1.5 0-2.5 1.3-2.5 3h5c0-1.7-1-3-2.5-3Z"/></svg><span class="theme-name">Gimnasio / Sport</span>
+              </label>
+            </div>
+          </fieldset>
+          <div class="btn-row">
+            <button type="submit" class="btn btn-primary">Crear evento</button>
+            <button type="button" id="cancelCreateEventBtn" class="btn btn-ghost">Cancelar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div id="dashboardSection" class="hidden">
+      <div id="eventDashboardContent" class="hidden">
+
+        <div class="dash-welcome">
+          <h2>Bienvenido de nuevo, <span id="dashUserName">Usuario</span></h2>
+          <p>Gestiona tu evento, comparte el QR y revisa las fotos de tus invitados.</p>
         </div>
 
-        <!-- DASHBOARD VIEW -->
-        <div id="dashboardSection" class="hidden">
+        <div id="dashboardWarnings" aria-live="polite"></div>
 
-            <div id="eventDashboardContent" class="hidden">
+        <div class="dash-grid">
 
-                <!-- Welcome -->
-                <div class="mb-8 mt-4 flex justify-between items-end">
-                    <div>
-                        <h2 class="font-display-lg text-headline-md text-on-surface mb-1">Bienvenido de nuevo, <span id="dashUserName">Usuario</span></h2>
-                        <p class="font-body-md text-on-surface-variant">Gestiona tus eventos premium y galer&iacute;as digitales.</p>
-                    </div>
+          <section id="section-event" class="card dash-card" aria-labelledby="displayEventName">
+            <div class="event-head">
+              <div>
+                <h3>Evento activo</h3>
+                <div class="event-title-row">
+                  <h2 id="displayEventName">Nombre del evento</h2>
+                  <button id="editEventNameBtn" type="button" class="icon-btn" title="Editar nombre" aria-label="Editar nombre del evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
                 </div>
+                <p class="event-meta-row">
+                  <span id="eventStatusChip" class="badge chip chip-active">Activo</span>
+                  <span id="eventDateDisplay" class="muted"></span>
+                </p>
+                <div id="eventNameEditor" class="inline-editor hidden">
+                  <label for="eventNameEditInput">Nuevo nombre del evento</label>
+                  <input id="eventNameEditInput" class="input-field" type="text" maxlength="80" placeholder="Nuevo nombre del evento">
+                  <div class="inline-editor-actions">
+                    <button id="saveEventNameBtn" type="button" class="btn btn-primary btn-compact">Guardar</button>
+                    <button id="cancelEventNameBtn" type="button" class="btn btn-ghost btn-compact">Cancelar</button>
+                  </div>
+                </div>
+              </div>
+              <figure class="qr-box">
+                <img id="qrCodeImg" alt="Código QR del enlace para invitados">
+                <figcaption>Escanea para probar</figcaption>
+              </figure>
+            </div>
 
-                <!-- Bento Grid -->
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 md:gap-8 mb-12">
+            <div id="section-share" class="share-grid">
+              <div class="share-box">
+                <h4>Enlace del evento</h4>
+                <a id="displayEventLink" href="#" target="_blank" rel="noopener" class="share-link">eventsnap.app/e/…</a>
+                <div class="btn-row">
+                  <button id="copyEventLinkBtn" type="button" class="btn btn-ghost btn-compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copiar</button>
+                  <a id="whatsappEventLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-compact">WhatsApp</a>
+                  <a id="openEventLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-compact">Abrir</a>
+                </div>
+              </div>
+              <div class="share-box">
+                <h4>Enlace del muro</h4>
+                <a id="displayWallLink" href="#" target="_blank" rel="noopener" class="share-link">eventsnap.app/wall/…</a>
+                <div class="btn-row">
+                  <button id="copyWallLinkBtn" type="button" class="btn btn-ghost btn-compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copiar</button>
+                  <a id="whatsappWallLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-compact">WhatsApp</a>
+                  <a id="openWallLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-compact">Abrir</a>
+                </div>
+              </div>
+            </div>
 
-                    <!-- EVENT INFO CARD -->
-                    <div class="lg:col-span-8 glass-panel rounded-2xl p-6 md:p-8 soft-shadow">
-                        <div class="flex justify-between items-start mb-6">
-                            <div>
-                                <h3 class="font-headline-sm text-on-surface mb-1">Evento Activo</h3>
-                                <div class="flex items-center gap-3">
-                                    <h1 id="displayEventName" class="font-headline-sm text-xl text-on-surface">Nombre del Evento</h1>
-                                    <button id="editEventNameBtn" title="Editar nombre" class="text-on-surface-variant hover:text-primary transition-colors">
-                                        <span class="material-symbols-outlined text-[18px]">edit</span>
-                                    </button>
-                                </div>
-                                <div id="eventNameEditor" class="inline-editor hidden">
-                                    <input id="eventNameEditInput" class="input-field" type="text" maxlength="80" placeholder="Nuevo nombre del evento" />
-                                    <div class="inline-editor-actions">
-                                        <button id="saveEventNameBtn" type="button" class="bg-primary text-on-primary px-4 py-2 rounded-full text-sm font-label-md hover:scale-[1.02] transition-transform">Guardar</button>
-                                        <button id="cancelEventNameBtn" type="button" class="border border-outline text-on-surface px-4 py-2 rounded-full text-sm font-label-md hover:bg-surface-container-low transition-colors">Cancelar</button>
-                                    </div>
-                                </div>
-                            </div>
-                            <div class="text-center">
-                                <img id="qrCodeImg" src="" alt="QR Code">
-                                <p class="text-xs text-on-surface-variant mt-1">Escanea para probar</p>
-                            </div>
-                        </div>
+            <div class="btn-row spaced">
+              <button id="downloadQrBtn" type="button" class="btn btn-primary btn-compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> Descargar QR (PNG alta resolución)</button>
+              <a id="posterLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-compact">Cartel imprimible</a>
+            </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-                            <div class="bg-surface-bright rounded-xl p-4 border border-outline-variant/30">
-                                <p class="font-label-sm text-on-surface-variant mb-1">ENLACE DEL EVENTO</p>
-                                <a id="displayEventLink" href="#" target="_blank" class="text-primary text-sm font-medium hover:underline block mb-2 truncate">eventsnap.app/e/...</a>
-                                <div class="flex gap-2">
-                                    <button id="copyEventLinkBtn" type="button" class="text-xs bg-surface-container-low hover:bg-surface-container-higher text-on-surface px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
-                                        <span class="material-symbols-outlined text-[14px]">content_copy</span> Copiar
-                                    </button>
-                                </div>
-                            </div>
-                            <div class="bg-surface-bright rounded-xl p-4 border border-outline-variant/30">
-                                <p class="font-label-sm text-on-surface-variant mb-1">ENLACE DEL MURO</p>
-                                <a id="displayWallLink" href="#" target="_blank" class="text-primary text-sm font-medium hover:underline block mb-2 truncate">eventsnap.app/wall/...</a>
-                                <div class="flex gap-2">
-                                    <button id="copyWallLinkBtn" type="button" class="text-xs bg-surface-container-low hover:bg-surface-container-higher text-on-surface px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
-                                        <span class="material-symbols-outlined text-[14px]">content_copy</span> Copiar
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
+            <h4>Almacenamiento</h4>
+            <div class="storage-container" role="img" aria-label="Espacio de almacenamiento usado">
+              <div id="storageBar" class="storage-bar"></div>
+            </div>
+            <p class="storage-text"><span id="storageUsed">0</span> MB de <span id="storageLimit">200</span> MB usados</p>
+            <p class="hint">Los archivos se conservan durante 30 días. Descarga el ZIP de la galería antes de que venzan.</p>
 
-                        <!-- Storage -->
-                        <div class="mb-4">
-                            <h4 class="font-label-sm text-on-surface-variant mb-2">ALMACENAMIENTO</h4>
-                            <div class="storage-container"><div id="storageBar" class="storage-bar"></div></div>
-                            <p class="text-xs text-on-surface-variant mt-1 text-right"><span id="storageUsed">0</span> MB de <span id="storageLimit">200</span> MB usados</p>
-                        </div>
+            <h4><label for="wallDurationInput">Velocidad del muro</label></h4>
+            <div class="range-row">
+              <span class="muted">Lento</span>
+              <input id="wallDurationInput" type="range" min="3" max="15" step="1" value="6" aria-describedby="wallDurationStatus">
+              <span class="muted">Rápido</span>
+              <span id="wallDurationStatus" class="range-value">6s</span>
+              <button id="saveWallDurationBtn" type="button" class="btn btn-ghost btn-compact">Guardar</button>
+            </div>
+          </section>
 
-                        <!-- Wall Duration -->
-                        <div>
-                            <h4 class="font-label-sm text-on-surface-variant mb-2">VELOCIDAD DEL MURO</h4>
-                            <div class="flex items-center gap-4 flex-wrap">
-                                <span class="text-xs text-on-surface-variant">Lento</span>
-                                <input id="wallDurationInput" class="w-full max-w-[200px] h-1 bg-surface-variant rounded-lg appearance-none cursor-pointer accent-primary" type="range" min="3" max="15" step="1" value="6"/>
-                                <span class="text-xs text-on-surface-variant">R&aacute;pido</span>
-                                <span id="wallDurationStatus" class="text-sm font-medium text-on-surface bg-surface-bright border border-outline-variant/30 px-3 py-1 rounded">6s</span>
-                                <button id="saveWallDurationBtn" type="button" class="text-xs bg-surface-container-low hover:bg-surface-container-higher text-on-surface px-3 py-1.5 rounded-lg transition-colors">Guardar</button>
-                            </div>
-                        </div>
-                    </div>
+          <section id="section-settings" class="card dash-card" aria-label="Ajustes del evento">
+            <div class="settings-block">
+              <h3>Tema de la galería</h3>
+              <p class="hint">La estética del portal de tus invitados. Se guarda al cambiarla.</p>
+              <fieldset>
+                <legend class="sr-only">Tema de la galería</legend>
+                <div class="theme-radio-list">
+                  <label class="theme-radio-label" for="themeWedding">
+                    <input id="themeWedding" class="theme-radio-input" name="theme" type="radio" value="wedding" checked>
+                    <span class="theme-radio-card">
+                      <span class="theme-radio-text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="9" cy="14" r="6"/><circle cx="15" cy="14" r="6"/><path d="m12 3 2 3h-4Z" stroke-linejoin="round"/></svg><span><span class="theme-radio-name">Celebración elegante</span><br><span class="theme-radio-desc">Bodas y galas</span></span></span>
+                      <span class="theme-radio-check" aria-hidden="true"><span class="theme-radio-dot"></span></span>
+                    </span>
+                  </label>
+                  <label class="theme-radio-label" for="themeGym">
+                    <input id="themeGym" class="theme-radio-input" name="theme" type="radio" value="gym">
+                    <span class="theme-radio-card">
+                      <span class="theme-radio-text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M6 4h12v6a6 6 0 0 1-12 0Z"/><path d="M12 16v3M8 22h8M12 19c-1.5 0-2.5 1.3-2.5 3h5c0-1.7-1-3-2.5-3Z"/></svg><span><span class="theme-radio-name">Deportes dinámicos</span><br><span class="theme-radio-desc">Torneos y partidos</span></span></span>
+                      <span class="theme-radio-check" aria-hidden="true"><span class="theme-radio-dot"></span></span>
+                    </span>
+                  </label>
+                </div>
+              </fieldset>
+              <p id="themeStatus" class="status-line" aria-live="polite"></p>
+            </div>
 
-                    <!-- THEME SELECTION -->
-                    <div class="lg:col-span-4 glass-panel rounded-2xl p-6 md:p-8 soft-shadow">
-                        <div class="mb-6">
-                            <h3 class="font-headline-sm text-on-surface mb-1">Tema de la Galer&iacute;a</h3>
-                            <p class="font-body-md text-sm text-on-surface-variant">Selecciona la est&eacute;tica para el portal de tus invitados.</p>
-                        </div>
-                        <div class="space-y-4">
-                        <div class="space-y-4">
-                            <label class="block relative cursor-pointer group" onclick="var r=this.querySelector('input'); r.checked=true; document.querySelectorAll('input[name=&quot;theme&quot;]').forEach(function(e){if(e!==r)e.checked=false;});">
-                                <input class="theme-radio-input hidden" name="theme" type="radio" value="wedding" checked/>
-                                <div class="theme-radio-card p-3 md:p-4 rounded-xl border border-outline-variant/30 transition-all flex items-center justify-between">
-                                    <div class="flex items-center gap-4">
-                                        <div class="w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center text-primary"><span class="material-symbols-outlined">celebration</span></div>
-                                        <div><p class="font-label-md text-on-surface">Celebraci&oacute;n Elegante</p><p class="text-xs text-on-surface-variant">Bodas y Galas</p></div>
-                                    </div>
-                                    <div class="theme-radio-check w-5 h-5 rounded-full border-2 border-outline-variant flex items-center justify-center transition-colors shrink-0"><div class="theme-radio-dot w-2 h-2 rounded-full bg-white opacity-0 transition-opacity"></div></div>
-                                </div>
-                            </label>
-                            <label class="block relative cursor-pointer group" onclick="var r=this.querySelector('input'); r.checked=true; document.querySelectorAll('input[name=&quot;theme&quot;]').forEach(function(e){if(e!==r)e.checked=false;});">
-                                <input class="theme-radio-input hidden" name="theme" type="radio" value="gym"/>
-                                <div class="theme-radio-card p-3 md:p-4 rounded-xl border border-outline-variant/30 transition-all flex items-center justify-between">
-                                    <div class="flex items-center gap-4">
-                                        <div class="w-10 h-10 rounded-full bg-surface-variant flex items-center justify-center text-on-surface-variant"><span class="material-symbols-outlined">sports_basketball</span></div>
-                                        <div><p class="font-label-md text-on-surface">Deportes Din&aacute;micos</p><p class="text-xs text-on-surface-variant">Torneos y Partidos</p></div>
-                                    </div>
-                                    <div class="theme-radio-check w-5 h-5 rounded-full border-2 border-outline-variant flex items-center justify-center transition-colors shrink-0"><div class="theme-radio-dot w-2 h-2 rounded-full bg-white opacity-0 transition-opacity"></div></div>
-                                </div>
-                            </label>
-                        </div>
-                    </div>
+            <div class="settings-block field">
+              <h3>Fecha del evento</h3>
+              <label for="editEventDate">Fecha (opcional)</label>
+              <input type="date" id="editEventDate" class="input-field">
+              <div class="btn-row spaced">
+                <button id="saveEventDateBtn" type="button" class="btn btn-primary btn-compact">Guardar fecha</button>
+                <button id="clearEventDateBtn" type="button" class="btn btn-ghost btn-compact">Quitar fecha</button>
+              </div>
+            </div>
 
-                    <!-- GALLERY -->
-                    <div class="lg:col-span-12 glass-panel rounded-2xl p-6 md:p-8 soft-shadow mt-4">
-                        <div class="flex justify-between items-center mb-6">
-                            <div>
-                                <h3 class="font-headline-sm text-on-surface mb-1">Galer&iacute;a de Medios</h3>
-                                <p class="font-body-md text-sm text-on-surface-variant">Archivos totales: <strong id="photoCount">0</strong></p>
-                            </div>
-                            <button id="downloadAllBtn" class="border border-outline px-5 py-2 rounded-full font-label-md text-on-surface hover:bg-surface-container-low transition-colors flex items-center gap-2">
-                                <span class="material-symbols-outlined text-[18px]">download</span> Descargar ZIP
-                            </button>
-                        </div>
-                        <div id="galleryGrid" class="masonry-grid">
-                            <p id="emptyGalleryMsg" class="text-center text-on-surface-variant py-12" style="grid-column:1/-1;">A&uacute;n no hay archivos. &iexcl;Comparte el enlace para empezar!</p>
-                        </div>
-                    </div>
+            <div class="settings-block field">
+              <h3>Moderación</h3>
+              <label for="moderationSelect">Cómo se publican las subidas</label>
+              <select id="moderationSelect" class="input-field">
+                <option value="off">Sin moderación: se publican al instante</option>
+                <option value="approval">Con aprobación: revisas antes de publicar</option>
+              </select>
+              <p class="hint">Con aprobación, las fotos y vídeos nuevos quedan «Pendientes» en tu galería hasta que los apruebes; no se muestran en el muro mientras tanto.</p>
+              <p id="moderationStatus" class="status-line" aria-live="polite"></p>
+            </div>
 
-                </div><!-- end bento grid -->
-            </div><!-- end eventDashboardContent -->
-        </div><!-- end dashboardSection -->
+            <div class="settings-block">
+              <h3>Estado del evento</h3>
+              <p class="hint">Si cierras o archivas el evento, los invitados ya no podrán subir archivos y el muro mostrará un aviso. Podrás reabrirlo cuando quieras; no se borra nada.</p>
+              <div class="btn-row">
+                <button id="closeEventBtn" type="button" class="btn btn-ghost btn-compact">Cerrar evento</button>
+                <button id="archiveEventBtn" type="button" class="btn btn-ghost btn-compact">Archivar</button>
+                <button id="reopenEventBtn" type="button" class="btn btn-primary btn-compact hidden">Reabrir evento</button>
+              </div>
+              <p id="eventStatusText" class="status-line" aria-live="polite"></p>
+            </div>
+          </section>
 
-    </div><!-- end mainContent -->
+          <section id="section-gallery" class="card dash-card dash-gallery-card" aria-labelledby="galleryTitle">
+            <div class="gallery-head">
+              <div>
+                <h3 id="galleryTitle">Galería de medios</h3>
+                <p class="hint">Archivos totales: <strong id="photoCount">0</strong></p>
+              </div>
+              <div class="btn-row">
+                <button id="selectionModeBtn" type="button" aria-pressed="false" class="btn btn-ghost btn-compact">Seleccionar</button>
+                <button id="downloadAllBtn" type="button" class="btn btn-ghost btn-compact"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5M12 15V3"/></svg> Descargar ZIP</button>
+              </div>
+            </div>
+            <div class="filter-row" role="group" aria-label="Filtrar galería">
+              <button type="button" class="filter-btn" data-filter="all" aria-pressed="true">Todos</button>
+              <button type="button" class="filter-btn" data-filter="photo" aria-pressed="false">Fotos</button>
+              <button type="button" class="filter-btn" data-filter="video" aria-pressed="false">Vídeos</button>
+              <button type="button" class="filter-btn" data-filter="pending" aria-pressed="false">Pendientes</button>
+              <button type="button" class="filter-btn" data-filter="hidden" aria-pressed="false">Ocultos</button>
+              <button type="button" class="filter-btn" data-filter="featured" aria-pressed="false">Destacados</button>
+            </div>
+            <div id="selectionBar" class="selection-bar hidden" aria-live="polite">
+              <span id="selectionCount"><strong>0 seleccionados</strong></span>
+              <button id="selectVisibleBtn" type="button" class="btn btn-ghost btn-compact">Seleccionar visibles</button>
+              <button id="clearSelectionBtn" type="button" class="btn btn-ghost btn-compact">Limpiar selección</button>
+              <button id="deleteSelectedBtn" type="button" class="btn btn-danger btn-compact">Borrar seleccionados</button>
+            </div>
+            <p id="bulkProgress" class="status-line" aria-live="polite"></p>
+            <div id="galleryGrid" class="masonry-grid">
+              <p id="emptyGalleryMsg" class="empty-gallery empty-state">Aún no hay archivos. ¡Comparte el enlace para empezar!</p>
+            </div>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
 </main>
 
-<!-- MOBILE BOTTOM NAV -->
-<nav class="md:hidden fixed bottom-0 w-full bg-surface-container-low border-t border-outline-variant flex justify-around py-3 px-2 z-50 shadow-[0_-4px_20px_rgba(0,0,0,0.05)]">
-    <a class="flex flex-col items-center p-2 text-primary font-medium" href="#">
-        <span class="material-symbols-outlined mb-1" style="font-variation-settings:&quot;FILL&quot; 1;">dashboard</span>
-        <span class="text-[10px]">Panel</span>
-    </a>
-    <a class="flex flex-col items-center p-2 text-on-surface-variant hover:text-primary transition-colors" href="#">
-        <span class="material-symbols-outlined mb-1">live_tv</span><span class="text-[10px]">Muro</span>
-    </a>
-    <div class="relative -top-6">
-        <button id="createNewEventBtnMobile" class="hidden bg-primary-container text-on-primary-container w-14 h-14 rounded-full flex items-center justify-center shadow-lg hover:scale-105 transition-transform border-4 border-surface-container-low">
-            <span class="material-symbols-outlined text-2xl">add</span>
-        </button>
-    </div>
-    <a class="flex flex-col items-center p-2 text-on-surface-variant hover:text-primary transition-colors" href="#">
-        <span class="material-symbols-outlined mb-1">photo_library</span><span class="text-[10px]">Galer&iacute;a</span>
-    </a>
-    <a class="flex flex-col items-center p-2 text-on-surface-variant hover:text-primary transition-colors" href="#" id="mobileLogoutBtn">
-        <span class="material-symbols-outlined mb-1">logout</span><span class="text-[10px]">Salir</span>
-    </a>
+<nav class="mobile-nav" aria-label="Navegación del panel">
+  <a class="mobile-nav-link" href="#section-event" data-nav-target="section-event" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Panel</span></a>
+  <a class="mobile-nav-link" href="#section-share" data-nav-target="section-share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg><span>Compartir</span></a>
+  <button id="createNewEventBtnMobile" type="button" class="mobile-nav-create hidden" aria-label="Crear nuevo evento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a class="mobile-nav-link" href="#section-gallery" data-nav-target="section-gallery"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg><span>Galería</span></a>
+  <button id="mobileLogoutBtn" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></svg><span>Salir</span></button>
 </nav>
 
-<!-- LIGHTBOX -->
-<div id="mediaLightbox" class="media-lightbox hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Visor de galer&iacute;a multimedia">
-    <button id="lightboxCloseBtn" class="lightbox-close" type="button" aria-label="Cerrar galer&iacute;a">&times;</button>
-    <button id="lightboxPrevBtn" class="lightbox-nav" type="button" aria-label="Archivo anterior">&lt;</button>
-    <div class="lightbox-stage">
-        <div id="lightboxMediaContainer" class="lightbox-media-container"></div>
-        <div class="lightbox-meta">
-            <span id="lightboxMediaLabel">&mdash;</span>
-            <span id="lightboxPosition">0 / 0</span>
-        </div>
+<div id="confirmModal" class="confirm-backdrop hidden">
+  <div class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+    <h2 id="confirmTitle">Confirmar</h2>
+    <p id="confirmMessage"></p>
+    <div class="confirm-actions">
+      <button id="confirmCancelBtn" type="button" class="btn btn-ghost">Cancelar</button>
+      <button id="confirmOkBtn" type="button" class="btn btn-primary">Confirmar</button>
     </div>
-    <button id="lightboxNextBtn" class="lightbox-nav" type="button" aria-label="Archivo siguiente">&gt;</button>
+  </div>
 </div>
 
-<!-- TOAST -->
+<div id="mediaLightbox" class="media-lightbox hidden" role="dialog" aria-modal="true" aria-hidden="true" aria-label="Visor de galería multimedia">
+  <button id="lightboxCloseBtn" class="lightbox-close" type="button" aria-label="Cerrar galería">&times;</button>
+  <button id="lightboxPrevBtn" class="lightbox-nav" type="button" aria-label="Archivo anterior">&lsaquo;</button>
+  <div class="lightbox-stage">
+    <div id="lightboxMediaContainer" class="lightbox-media-container"></div>
+    <div class="lightbox-meta">
+      <span id="lightboxMediaLabel">—</span>
+      <span id="lightboxPosition">0 / 0</span>
+    </div>
+  </div>
+  <button id="lightboxNextBtn" class="lightbox-nav" type="button" aria-label="Archivo siguiente">&rsaquo;</button>
+</div>
+
 <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
 
-<!-- SCRIPTS -->
-<script type="module" src="js/firebase-config.js"></script>
-<script type="module" src="js/dashboard.js"></script>
-</body></html>
-
-
-
+<script src="/js/vendor/qrcode.js"></script>
+<script src="/js/vendor/qrcode_UTF8.js"></script>
+<script src="/js/vendor/jszip.min.js"></script>
+<script type="module" src="/js/firebase-config.js"></script>
+<script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

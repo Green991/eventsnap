@@ -1,167 +1,261 @@
 import { auth, db } from './firebase-config.js';
-import { GoogleAuthProvider, signInWithPopup, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js";
-import { doc, getDoc, setDoc, getDocs, collection, query, where, serverTimestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut
+} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
+import {
+  doc,
+  getDoc
+} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js';
+import {
+  getFunctions,
+  httpsCallable
+} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-functions.js';
 
-// UI Elements
-const loginBtn = document.getElementById('loginBtn');
-const inviteModal = document.getElementById('inviteModal');
-const inviteCodeInput = document.getElementById('inviteCodeInput');
-const validateBtn = document.getElementById('validateBtn');
-const inviteError = document.getElementById('inviteError');
+// Acceso de anfitriones (Fase 2/3):
+// - Con perfil users/{uid} activo -> panel del anfitrión.
+// - Sin perfil -> modal para canjear un código de invitación contra la
+//   callable `redeemInvitation` (validación siempre en servidor; aquí no
+//   hay ningún código ni ninguna comprobación de códigos en cliente).
+// - Suspendido -> mensaje claro, sin entrar al panel.
 
-// 1. Auth Listener (The Center of Truth)
-onAuthStateChanged(auth, async (user) => {
-    if (user) {
-        console.log("🟢 Auth State: User detected:", user.email);
+const loginButtons = document.querySelectorAll('.login-trigger');
+const modal = document.getElementById('invitationModal');
+const modalTitle = document.getElementById('invitationTitle');
+const modalMessage = document.getElementById('invitationMessage');
+const accountBox = document.getElementById('invitationAccount');
+const accountEmail = document.getElementById('invitationAccountEmail');
+const errorBox = document.getElementById('invitationError');
+const form = document.getElementById('invitationForm');
+const codeInput = document.getElementById('accessCode');
+const submitBtn = document.getElementById('invitationSubmitBtn');
+const closeBtn = document.getElementById('invitationCloseBtn');
+const signOutBtn = document.getElementById('invitationSignOutBtn');
 
-        // Backup to SessionStorage immediately
-        sessionStorage.setItem('temp_user_uid', user.uid);
-        sessionStorage.setItem('temp_user_email', user.email);
+let checkingUser = false;
+let redeeming = false;
+let currentUser = null;
+let lastFocusedElement = null;
 
-        // HIDE LOGIN BUTTON (User is already here)
-        if (loginBtn) loginBtn.style.display = 'none';
-
-        // Auto-Check Existence (Redirects or shows modal)
-        await checkUserExistence(user);
-
-    } else {
-        console.log("⚪ Auth State: No user");
-
-        // Clear sensitive triggers
-        sessionStorage.removeItem('temp_user_uid');
-        sessionStorage.removeItem('temp_user_email');
-
-        // RESET UI: Ensure modal is hidden and login is visible
-        if (inviteModal) inviteModal.classList.add('hidden');
-        if (loginBtn) loginBtn.style.display = 'inline-flex';
-    }
-});
-
-// 2. Login Logic (Manual Trigger)
-async function loginWithGoogle() {
-    const provider = new GoogleAuthProvider();
-    try {
-        await signInWithPopup(auth, provider);
-        // We do NOT need to call checkUserExistence here because 
-        // onAuthStateChanged will fire automatically!
-    } catch (error) {
-        console.error("Login failed:", error);
-        alert("Error al iniciar sesión: " + error.message);
-    }
+function setLoginButtonsVisible(visible) {
+  loginButtons.forEach((button) => {
+    button.style.display = visible ? '' : 'none';
+  });
 }
 
-// 3. Check Existence
-async function checkUserExistence(user) {
-    const userRef = doc(db, "users", user.uid);
-
-    try {
-        const docSnap = await getDoc(userRef);
-
-        if (docSnap.exists()) {
-            console.log("User exists, redirecting...");
-            window.location.href = "dashboard.html";
-        } else {
-            console.log("New user, showing invite modal...");
-            inviteModal.classList.remove('hidden');
-        }
-    } catch (error) {
-        console.error("Error checking user:", error);
-        // Don't alert here to avoid spamming if network is flaky on load
-    }
+function showError(message) {
+  if (!errorBox) return;
+  errorBox.textContent = message || '';
+  errorBox.classList.toggle('hidden', !message);
 }
 
-// 4. Validate Logic (SessionStorage Priority)
-async function validateInviteCode() {
-    console.log("Validando...");
+function openModal({ title, message, showForm = false, email = '' }) {
+  if (modalTitle) modalTitle.textContent = title;
+  if (modalMessage) modalMessage.textContent = message;
+  if (accountBox) accountBox.classList.toggle('hidden', !email);
+  if (accountEmail) accountEmail.textContent = email ? `Sesión iniciada como ${email}` : '';
+  if (form) form.classList.toggle('hidden', !showForm);
+  showError('');
+  if (modal?.classList.contains('hidden')) {
+    lastFocusedElement = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+  }
+  modal?.classList.remove('hidden');
+  if (showForm && codeInput) codeInput.focus();
+  else closeBtn?.focus();
+}
 
-    const code = inviteCodeInput.value.trim();
-    if (!code) {
-        alert("Por favor, introduce un código.");
+function closeModal() {
+  if (!modal || modal.classList.contains('hidden')) return;
+  modal.classList.add('hidden');
+  // Permitir reintentar el acceso sin recargar la página.
+  setLoginButtonsVisible(true);
+  if (lastFocusedElement?.isConnected) lastFocusedElement.focus();
+  lastFocusedElement = null;
+}
+
+function showInvitationForm(user) {
+  openModal({
+    title: 'Activa tu cuenta de anfitrión',
+    message: 'Tu cuenta de Google todavía no tiene acceso a EventSnap. '
+      + 'Si tienes un código de invitación, escríbelo aquí para activar tu '
+      + 'cuenta. Si no lo tienes, apúntate a la lista de espera y te '
+      + 'avisaremos cuando podamos darte acceso.',
+    showForm: true,
+    email: user?.email || ''
+  });
+}
+
+function showSuspended(user) {
+  openModal({
+    title: 'Cuenta suspendida',
+    message: 'Tu cuenta de anfitrión está suspendida y no puedes entrar a tu '
+      + 'panel. Si crees que es un error, escríbenos a '
+      + 'eventsnap.contacto@gmail.com y lo revisamos contigo.',
+    showForm: false,
+    email: user?.email || ''
+  });
+}
+
+function showAccessProblem(user) {
+  openModal({
+    title: 'Acceso de anfitriones',
+    message: 'No hemos podido verificar tu acceso ahora mismo. Inténtalo de '
+      + 'nuevo en unos minutos o escríbenos a eventsnap.contacto@gmail.com.',
+    showForm: false,
+    email: user?.email || ''
+  });
+}
+
+async function checkHostAccess(user) {
+  if (checkingUser) return;
+  checkingUser = true;
+  try {
+    const userSnap = await getDoc(doc(db, 'users', user.uid));
+    if (userSnap.exists()) {
+      if (userSnap.data()?.suspended === true) {
+        showSuspended(user);
         return;
+      }
+      window.location.href = 'dashboard.html';
+      return;
     }
+    showInvitationForm(user);
+  } catch (error) {
+    console.error('Could not verify host access', error);
+    showAccessProblem(user);
+  } finally {
+    checkingUser = false;
+  }
+}
 
-    validateBtn.disabled = true;
-    validateBtn.textContent = "Verificando...";
-    inviteError.style.display = 'none';
+function humanRedeemError(error) {
+  const code = String(error?.code || '');
+  if (code.includes('invalid-argument')
+      || code.includes('failed-precondition') || code.includes('already-exists')
+      || code.includes('permission-denied')) {
+    return 'Ese código no es válido o ya ha caducado. Revísalo y, si te lo '
+      + 'acabamos de dar, escríbenos a eventsnap.contacto@gmail.com.';
+  }
+  if (code.includes('resource-exhausted')) {
+    return 'Has hecho demasiados intentos seguidos. Espera unos minutos y '
+      + 'vuelve a intentarlo.';
+  }
+  if (code.includes('unauthenticated')) {
+    return 'Tu sesión ha caducado. Cierra sesión, vuelve a entrar con Google '
+      + 'y canjea el código de nuevo.';
+  }
+  // functions/unavailable, functions/internal, functions/not-found de la
+  // propia función (backend aún no desplegado), red, etc.
+  return 'El servicio de invitaciones no está disponible ahora mismo. '
+    + 'Inténtalo de nuevo en unos minutos; si sigue fallando, escríbenos a '
+    + 'eventsnap.contacto@gmail.com y te ayudamos a activar tu cuenta.';
+}
 
-    try {
-        // STRATEGY: Get user from ANYWHERE (SessionStorage preferred for stability)
-        let uid = sessionStorage.getItem('temp_user_uid') || auth.currentUser?.uid;
-        let email = sessionStorage.getItem('temp_user_email') || auth.currentUser?.email;
-
-        console.log("Datos para registro:", { uid, email });
-
-        if (!uid || !email) {
-            throw new Error("No se detectó la sesión. Por favor, recarga y asegúrate de iniciar sesión.");
-        }
-
-        const userObj = { uid, email };
-
-        // HARDCODED BYPASS
-        if (code.toUpperCase() === "BODA2026") {
-            await registerUser(userObj, code);
-            return;
-        }
-
-        // Query Code
-        const q = query(collection(db, "invitation_codes"), where("code", "==", code));
-        const querySnapshot = await getDocs(q);
-
-        if (!querySnapshot.empty) {
-            await registerUser(userObj, code);
-        } else {
-            showError("Código inválido o expirado.");
-            resetBtn();
-        }
-
-    } catch (error) {
-        console.error("Error en validación:", error);
-        showError(error.message);
-        resetBtn();
+async function redeemAccessCode(event) {
+  event.preventDefault();
+  if (redeeming || !currentUser) return;
+  const code = String(codeInput?.value || '').trim();
+  if (!code) {
+    showError('Escribe tu código de invitación para continuar.');
+    codeInput?.focus();
+    return;
+  }
+  redeeming = true;
+  showError('');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Activando tu cuenta…';
+  }
+  if (codeInput) codeInput.disabled = true;
+  try {
+    const functions = getFunctions(auth.app, 'europe-west1');
+    const redeemInvitation = httpsCallable(functions, 'redeemInvitation');
+    await redeemInvitation({ code });
+    window.location.href = 'dashboard.html';
+  } catch (error) {
+    console.error('Invitation redemption failed', error);
+    showError(humanRedeemError(error));
+    codeInput?.focus();
+    codeInput?.select();
+  } finally {
+    redeeming = false;
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Activar mi cuenta';
     }
+    if (codeInput) codeInput.disabled = false;
+  }
 }
 
-async function registerUser(user, code) {
-    try {
-        await setDoc(doc(db, "users", user.uid), {
-            email: user.email,
-            role: 'host',
-            plan_storage_limit: 200,
-            storage_used: 0,
-            invitedByCode: code,
-            createdAt: serverTimestamp()
-        });
-
-        console.log("Registro OK");
-        // Clear temp storage
-        sessionStorage.removeItem('temp_user_uid');
-        sessionStorage.removeItem('temp_user_email');
-
-        window.location.href = "dashboard.html";
-
-    } catch (error) {
-        console.error("Error registering user:", error);
-        alert("Error al guardar: " + error.message);
-        resetBtn();
+async function loginWithGoogle() {
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+  try {
+    await signInWithPopup(auth, provider);
+    // onAuthStateChanged decide: panel, invitación o cuenta suspendida.
+  } catch (error) {
+    if (error?.code === 'auth/popup-closed-by-user'
+        || error?.code === 'auth/cancelled-popup-request') {
+      return;
     }
+    console.error('Login failed', error);
+    openModal({
+      title: 'Acceso de anfitriones',
+      message: 'No se pudo abrir el acceso con Google. Si estás dentro de '
+        + 'Instagram, abre esta página en tu navegador e inténtalo de nuevo.',
+      showForm: false
+    });
+  }
 }
 
-function showError(msg) {
-    inviteError.textContent = msg;
-    inviteError.style.display = 'block';
-}
-
-function resetBtn() {
-    validateBtn.disabled = false;
-    validateBtn.textContent = "Validar y Entrar";
-}
-
-// Event Listeners
-if (loginBtn) loginBtn.addEventListener('click', loginWithGoogle);
-document.querySelectorAll('.login-trigger').forEach(btn => {
-    btn.addEventListener('click', loginWithGoogle);
+onAuthStateChanged(auth, async (user) => {
+  currentUser = user;
+  if (!user) {
+    setLoginButtonsVisible(true);
+    closeModal();
+    return;
+  }
+  setLoginButtonsVisible(false);
+  await checkHostAccess(user);
 });
-if (validateBtn) validateBtn.addEventListener('click', validateInviteCode);
-inviteCodeInput?.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') validateInviteCode();
+
+loginButtons.forEach((button) => button.addEventListener('click', loginWithGoogle));
+form?.addEventListener('submit', redeemAccessCode);
+closeBtn?.addEventListener('click', closeModal);
+signOutBtn?.addEventListener('click', async () => {
+  try {
+    await signOut(auth);
+  } finally {
+    closeModal();
+    setLoginButtonsVisible(true);
+  }
+});
+modal?.addEventListener('click', (event) => {
+  if (event.target === modal && !redeeming) closeModal();
+});
+document.addEventListener('keydown', (event) => {
+  if (!modal || modal.classList.contains('hidden')) return;
+  if (event.key === 'Escape') {
+    if (!redeeming) closeModal();
+    return;
+  }
+  if (event.key !== 'Tab') return;
+  // Foco atrapado dentro del modal mientras está abierto.
+  const focusable = [...modal.querySelectorAll(
+    'a[href], button:not([disabled]), input:not([disabled])'
+  )].filter((el) => el.offsetParent !== null);
+  if (focusable.length === 0) return;
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
 });

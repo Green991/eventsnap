@@ -1,398 +1,411 @@
 <!DOCTYPE html>
-
-<html class="scroll-smooth" lang="es"><head>
-<meta charset="utf-8"/>
-<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-<title>EventSnap - Captura cada instante</title>
-<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Playfair+Display:ital,wght@0,600;0,700;1,600&amp;display=swap" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
-<link href="data:," rel="icon"/>
-<script id="tailwind-config">
-        tailwind.config = {
-            darkMode: "class",
-            theme: {
-                extend: {
-                    "colors": {
-                        "primary-fixed": "#ffe088",
-                        "inverse-surface": "#303030",
-                        "on-tertiary-fixed": "#1b1c1a",
-                        "outline": "#7f7663",
-                        "on-primary": "#ffffff",
-                        "surface-container-low": "#f6f3f2",
-                        "surface-container": "#f0eded",
-                        "surface": "#fcf9f8",
-                        "primary-fixed-dim": "#e9c349",
-                        "on-secondary-container": "#78603e",
-                        "secondary": "#725b38",
-                        "on-primary-fixed": "#241a00",
-                        "on-tertiary-container": "#454543",
-                        "surface-container-lowest": "#ffffff",
-                        "on-primary-fixed-variant": "#574500",
-                        "on-surface-variant": "#4d4635",
-                        "on-secondary": "#ffffff",
-                        "on-secondary-fixed": "#281800",
-                        "on-error-container": "#93000a",
-                        "surface-tint": "#735c00",
-                        "on-secondary-fixed-variant": "#584323",
-                        "error": "#ba1a1a",
-                        "surface-dim": "#dcd9d9",
-                        "surface-bright": "#fcf9f8",
-                        "tertiary-fixed": "#e4e2de",
-                        "on-error": "#ffffff",
-                        "error-container": "#ffdad6",
-                        "tertiary": "#5e5e5c",
-                        "outline-variant": "#d0c5af",
-                        "on-primary-container": "#554300",
-                        "surface-container-highest": "#e4e2e1",
-                        "surface-variant": "#e4e2e1",
-                        "surface-container-high": "#eae7e7",
-                        "tertiary-container": "#b4b3af",
-                        "on-tertiary-fixed-variant": "#474744",
-                        "background": "#fcf9f8",
-                        "secondary-fixed": "#fedeb2",
-                        "inverse-on-surface": "#f3f0f0",
-                        "secondary-fixed-dim": "#e0c298",
-                        "on-background": "#1b1c1c",
-                        "inverse-primary": "#e9c349",
-                        "primary": "#735c00",
-                        "on-tertiary": "#ffffff",
-                        "secondary-container": "#fedeb2",
-                        "primary-container": "#d4af37",
-                        "on-surface": "#1b1c1c",
-                        "tertiary-fixed-dim": "#c8c6c3"
-                    },
-                    "borderRadius": {
-                        "DEFAULT": "0.25rem",
-                        "lg": "0.5rem",
-                        "xl": "0.75rem",
-                        "full": "9999px"
-                    },
-                    "spacing": {
-                        "margin-mobile": "20px",
-                        "gutter": "24px",
-                        "margin-desktop": "64px",
-                        "unit": "8px",
-                        "container-max": "1200px"
-                    },
-                    "fontFamily": {
-                        "label-md": ["Inter"],
-                        "body-md": ["Inter"],
-                        "body-lg": ["Inter"],
-                        "headline-sm": ["Playfair Display"],
-                        "display-lg": ["Playfair Display"],
-                        "display-lg-mobile": ["Playfair Display"],
-                        "label-sm": ["Inter"],
-                        "headline-md": ["Playfair Display"]
-                    },
-                    "fontSize": {
-                        "label-md": ["14px", { "lineHeight": "1.2", "letterSpacing": "0.05em", "fontWeight": "500" }],
-                        "body-md": ["16px", { "lineHeight": "1.6", "fontWeight": "400" }],
-                        "body-lg": ["18px", { "lineHeight": "1.6", "fontWeight": "400" }],
-                        "headline-sm": ["24px", { "lineHeight": "1.4", "fontWeight": "600" }],
-                        "display-lg": ["48px", { "lineHeight": "1.2", "letterSpacing": "-0.02em", "fontWeight": "700" }],
-                        "display-lg-mobile": ["32px", { "lineHeight": "1.2", "fontWeight": "700" }],
-                        "label-sm": ["12px", { "lineHeight": "1.2", "letterSpacing": "0.08em", "fontWeight": "600" }],
-                        "headline-md": ["32px", { "lineHeight": "1.3", "fontWeight": "600" }]
-                    }
-                }
-            }
-        }
-    </script>
-<style>
-        .glass-nav {
-            background-color: rgba(255, 253, 249, 0.8);
-            backdrop-filter: blur(12px);
-        }
-        .soft-shadow {
-            box-shadow: 0 10px 40px -10px rgba(44, 44, 44, 0.04);
-        }
-        .text-glow:hover {
-            text-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
-        }
-        .fade-in {
-            animation: fadeIn 0.8s ease-in-out;
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(10px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            z-index: 100;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background-color: rgba(0,0,0,0.4);
-            backdrop-filter: blur(4px);
-        }
-        .modal-overlay.hidden {
-            display: none;
-        }
-        .modal-content {
-            background: #ffffff;
-            border-radius: 1rem;
-            padding: 2.5rem;
-            max-width: 420px;
-            width: 90%;
-            box-shadow: 0 20px 60px rgba(0,0,0,0.15);
-            text-align: center;
-        }
-        .modal-content h2 {
-            font-family: 'Playfair Display', serif;
-            font-size: 1.5rem;
-            font-weight: 600;
-            color: #1b1c1c;
-            margin-bottom: 0.5rem;
-        }
-        .modal-content p {
-            font-family: 'Inter', sans-serif;
-            font-size: 1rem;
-            color: #4d4635;
-            margin-bottom: 1.5rem;
-        }
-        .input-field {
-            width: 100%;
-            padding: 0.75rem 1rem;
-            border: 1px solid #d0c5af;
-            border-radius: 0.75rem;
-            font-family: 'Inter', sans-serif;
-            font-size: 1rem;
-            outline: none;
-            transition: border-color 0.3s;
-            box-sizing: border-box;
-        }
-        .input-field:focus {
-            border-color: #d4af37;
-        }
-        .btn-primary {
-            background: #d4af37;
-            color: #ffffff;
-            font-family: 'Inter', sans-serif;
-            font-size: 0.875rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            padding: 0.75rem 2rem;
-            border-radius: 9999px;
-            border: none;
-            cursor: pointer;
-            transition: all 0.3s;
-            width: 100%;
-            margin-top: 1rem;
-        }
-        .btn-primary:hover {
-            transform: scale(1.02);
-            box-shadow: 0 4px 20px rgba(212, 175, 55, 0.3);
-        }
-        #inviteError {
-            color: #ba1a1a;
-            font-size: 0.875rem;
-            margin-top: 0.75rem;
-            display: none;
-        }
-    </style>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventSnap — Fotos y vídeos de tu evento con QR, sin app para tus invitados</title>
+<meta name="description" content="EventSnap reúne las fotos y vídeos cortos de tus invitados en un álbum del anfitrión y en un Live Wall para pantalla grande. Escanean un QR, sin app ni cuenta. Beta por invitación y lista de espera.">
+<meta name="robots" content="index,follow">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_ES">
+<meta property="og:site_name" content="EventSnap">
+<meta property="og:title" content="EventSnap — Fotos y vídeos de tu evento con QR">
+<meta property="og:description" content="Tus invitados escanean un QR y suben fotos y vídeos cortos sin app ni cuenta. Álbum del anfitrión, moderación y Live Wall. Beta por invitación.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="EventSnap — Fotos y vídeos de tu evento con QR">
+<meta name="twitter:description" content="Invitados sin app ni cuenta, álbum del anfitrión y Live Wall. Beta por invitación y lista de espera.">
+<meta name="theme-color" content="#fbf7ee">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/design-system.css">
+<link rel="stylesheet" href="/css/landing.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "EventSnap",
+  "applicationCategory": "MultimediaApplication",
+  "operatingSystem": "Web",
+  "inLanguage": "es",
+  "description": "Álbum colaborativo de eventos: los invitados suben fotos y vídeos cortos escaneando un código QR, sin app ni cuenta, y el anfitrión puede proyectarlos en un Live Wall.",
+  "offers": { "@type": "Offer", "availability": "https://schema.org/LimitedAvailability" }
+}
+</script>
 </head>
-<body class="bg-background text-on-surface font-body-md antialiased selection:bg-primary-container selection:text-on-primary">
-<!-- TopNavBar -->
-<nav class="sticky top-0 w-full z-50 glass-nav shadow-sm dark:shadow-none transition-all duration-300">
-<div class="flex justify-between items-center max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop py-4">
-<a class="font-headline-md text-headline-md text-primary dark:text-primary-fixed italic tracking-tight" href="#">EventSnap</a>
-<div class="hidden md:flex items-center space-x-12">
-<a class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant hover:text-primary transition-colors duration-300" href="#como-funciona">Cómo funciona</a>
-<a class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant hover:text-primary transition-colors duration-300" href="#caracteristicas">Características</a>
-<a class="font-label-md text-label-md uppercase tracking-wider text-on-surface-variant hover:text-primary transition-colors duration-300" href="#live-wall">Live Wall</a>
-</div>
-<div class="flex items-center">
-<button class="login-trigger bg-primary-container text-on-primary font-label-md text-label-md uppercase tracking-wider px-6 py-3 rounded-full hover:scale-105 hover:shadow-lg transition-all duration-300 ease-in-out">
-                    Empezar Gratis
-                </button>
-</div>
-</div>
-</nav>
-<!-- Hero Section -->
-<section class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop py-16 md:py-24 flex flex-col md:flex-row items-center gap-12 md:gap-24 fade-in">
-<div class="w-full md:w-1/2 space-y-8">
-<h1 class="font-display-lg-mobile md:font-display-lg text-display-lg-mobile md:text-display-lg text-on-surface leading-tight">
-                Captura cada instante de tu gran día.<br/>
-<span class="text-primary-container italic">Sin apps. Sin complicaciones.</span>
-</h1>
-<p class="font-body-lg text-body-lg text-on-surface-variant max-w-lg">
-                La forma más elegante y sencilla de recopilar todas las fotos y vídeos que tus invitados toman durante tu celebración. Un solo escaneo y listo.
-            </p>
-<button id="loginBtn" class="login-trigger flex items-center justify-center gap-3 bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md uppercase px-8 py-4 rounded-full hover:bg-surface-container-low transition-colors duration-300 shadow-sm">
-<svg class="w-5 h-5" fill="none" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
-<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
-<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"></path>
-<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
-</svg>
-                Crear Evento con Google
-            </button>
-</div>
-<div class="w-full md:w-1/2 relative">
-<div class="relative rounded-2xl overflow-hidden soft-shadow aspect-[4/5] max-w-[500px] ml-auto">
-<img alt="Wedding couple" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAKD2KieUrN85tZJBXcd9eccsbkSvwVsL4zLRJMB7r9p-bcNiMKo161ZDnmDtIXnMUMa9QSckMOJLk_1eGE6vdmrcSnz9ue5KJVuN8Zxt_RcaLWAh9wEyIRSgV5RAdFU7A9zCgEwrbdX70pTEQ4JwPELbcIhYA3JWz2zLb7LrIq5LocTugkmLFp-ine6PbrQoMTmIMKqNmLHhcD2Oj8B_gONpcdm6OsSeErzzdAL6_zYi1Hy9dGubatUPBhIDJzdyU6ZpKTstujwNs"/>
-<div class="absolute inset-0 bg-gradient-to-t from-black/30 to-transparent"></div>
-</div>
-<!-- Floating QR Mockup -->
-<div class="absolute -bottom-8 -left-8 md:-left-16 w-48 md:w-56 bg-surface-container-lowest rounded-xl p-4 soft-shadow border border-outline-variant transform rotate-[-5deg] hover:rotate-0 transition-transform duration-500">
-<div class="border-2 border-primary-container p-2 rounded-lg text-center bg-white">
-<p class="font-headline-sm text-headline-sm text-on-surface mb-2 text-sm italic">Sube tus fotos</p>
-<img alt="QR Code placeholder" class="w-full h-auto" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUeP2Gc7fa8za-alKmAXXCe0spQ0NcT82gLsd6JZInK07kIcbNv-Xj4XSPKBpQc6-b02eokkpTM6IYw67ofT2IlIPVMTOwceMCWpJ65nCyqyioP5_mvz_e3s2t8H5O4P8HzI7SR2JQ-WiIxxZYzCgZWFWaHeQ-_P90_zppnxUeYdjaKb6J21OmfS6OqjBoXcPxBat7A6J6JuI2F_a7KAZpuPXUYBnobKnFsC7aeqE869PngF7svNK9-7Z7ybXce_HIuGSR6VNKLgA"/>
-</div>
-</div>
-</div>
-</section>
-<!-- Cómo Funciona -->
-<section class="bg-surface-container-low py-24" id="como-funciona">
-<div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
-<div class="text-center mb-16">
-<h2 class="font-headline-md text-headline-md text-on-surface mb-4">La magia ocurre en 3 pasos</h2>
-<p class="font-body-md text-body-md text-on-surface-variant max-w-2xl mx-auto">Diseñado para que tú disfrutes y tus invitados compartan sin fricciones.</p>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-16">
-<!-- Step 1 -->
-<div class="flex flex-col items-center text-center group">
-<div class="w-48 h-48 rounded-full overflow-hidden mb-8 soft-shadow border-4 border-surface-container-lowest group-hover:scale-105 transition-transform duration-500">
-<img alt="Hands holding phone" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuD0nRRU-m9aN31m-nZmGp8Uxn2wB9bBbnIrFemTXWwotxvlgJjoFWcTbS4wb--DofksX3PMcj8Ujs-d_nR1oRf6cnFPDCewksT1MBKV1mPneisN_ORvR_zMvDD4TgQbaOfGbRWcCvIghXOiyfV2-F3FnmhBe8EFd3r33bMfPeNY6aZay4OoPYuTtKk_tJ-XFE5iE6yRJUUTZ9_rumnninAAqqnnnKSF0l64RdreWFJaNCKSJD_HDY7NFpb2PJwZBF3SgoE85e03WZI"/>
-</div>
-<h3 class="font-headline-sm text-headline-sm text-on-surface mb-3">1. Crea tu QR</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Regístrate con Google y genera el código único de tu celebración en segundos. Personalízalo con vuestros nombres.</p>
-</div>
-<!-- Step 2 -->
-<div class="flex flex-col items-center text-center group mt-0 md:mt-12">
-<div class="w-48 h-48 rounded-full overflow-hidden mb-8 soft-shadow border-4 border-surface-container-lowest group-hover:scale-105 transition-transform duration-500">
-<img alt="Guests scanning QR" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC-hO4sq8ABre5VjFTuLhI-s9g72rzNKxyNvhAkfH-EBJmiKy-FT4YhEO8kZp8SurR_h0Evq-uSt0iPSGFD-Ju-CGpE09S8VCt4vc6b2N1_Ne7pocIoZXlE93PnaEQIB24uuTKGj4bJnHXtTME4XLyXJi3MMawpky71XFAt4-u8vpm6y2Vx_UVqqRY3hgoEs4et-p7ZMBFYvAndyJityfcXhgmZnxCiS7X8UCXiOKFV0FaaHtuqJl7h_DvKeXKb37z-TOzaDMaK0Io"/>
-</div>
-<h3 class="font-headline-sm text-headline-sm text-on-surface mb-3">2. Tus invitados escanean</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Sin descargar absolutamente nada, abren la cámara y acceden a la webapp del evento para subir sus momentos.</p>
-</div>
-<!-- Step 3 -->
-<div class="flex flex-col items-center text-center group">
-<div class="w-48 h-48 rounded-full overflow-hidden mb-8 soft-shadow border-4 border-surface-container-lowest group-hover:scale-105 transition-transform duration-500">
-<img alt="Digital photo gallery" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAmrG9oCRGaXtwvo6I1gu0bCDcjDZUoHOR20v5ChlWH0iNaB1G1UeN0d1x5QFoFLD1lzr4BYrLvmDkIa41IZtCUXawQc9wrDTjNREC9pmn7XxFbdyrxFrnSvtYN0dowr62syGwmg7iTipAs81MMjGykKZlX-EnXlepcx5x1TPGCU0PH563YAHztH_ge3v3MSdcJbdUFvaTscdaKtmFXQJMgEu8ztI29RLaJxv7ywakE2H_WFOnDoeTn01tSTAQsCHNCq1pbKd5YkwM"/>
-</div>
-<h3 class="font-headline-sm text-headline-sm text-on-surface mb-3">3. Recuerdos a salvo</h3>
-<p class="font-body-md text-body-md text-on-surface-variant">Todas las fotos y vídeos van directos a tu galería privada. ¡Adiós a perseguir a la gente por WhatsApp para que te pasen las fotos!</p>
-</div>
-</div>
-</div>
-</section>
-<!-- Live Wall Section -->
-<section class="bg-[#F8F5EE] py-24 overflow-hidden" id="live-wall">
-<div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop flex flex-col md:flex-row items-center gap-16">
-<div class="w-full md:w-5/12 space-y-6 z-10">
-<span class="font-label-sm text-label-sm uppercase tracking-[0.1em] text-primary-container">Experiencia Inmersiva</span>
-<h2 class="font-display-lg-mobile md:font-headline-md text-display-lg-mobile md:text-headline-md text-on-surface leading-tight">
-                    El alma de la fiesta en <span class="italic font-light">pantalla grande</span>
-</h2>
-<p class="font-body-lg text-body-lg text-on-surface-variant">
-                    Sorprende a todos con nuestro 'Live Wall'. Proyecta en tiempo real las fotos que los invitados van subiendo. Un mosaico vivo de emociones, risas y momentos espontáneos que hará que la pista de baile cobre vida.
-                </p>
-<ul class="space-y-4 mt-8 font-body-md text-on-surface-variant">
-<li class="flex items-center gap-3">
-<span class="material-symbols-outlined text-primary-container">check_circle</span>
-                        Actualización en tiempo real sin recargar.
-                    </li>
-<li class="flex items-center gap-3">
-<span class="material-symbols-outlined text-primary-container">check_circle</span>
-                        Moderación opcional de contenido.
-                    </li>
-<li class="flex items-center gap-3">
-<span class="material-symbols-outlined text-primary-container">check_circle</span>
-                        Diseños elegantes que combinan con tu decoración.
-                    </li>
-</ul>
-</div>
-<div class="w-full md:w-7/12 relative">
-<div class="absolute inset-0 bg-primary-container/5 rounded-2xl transform translate-x-4 translate-y-4"></div>
-<div class="relative rounded-2xl overflow-hidden soft-shadow aspect-[16/10]">
-<img alt="Live projection wall at banquet" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuCBhpRK4y2d4DfWeMktjp57ybXyrCng4j8J1T2xLtcDGVWVskZ_cVrrVpQHimtfoqarljnnL2OCNsK2vTNrnciLFfFsQyUG9CA-9s8xnINXKsLvxYiWwDWsmkdy6-pAApS6goJ4z2CxLbtsk36169bwlEmqjxEwMlyMebxoKhizUr3a-pbO-u5KeVG4rB-RwzVi_HtzlflM5b7aPYtPOKWL0EuYUDpABRJ5cFP7F706vbAeM679G4iVuoVI-hQdnunqdE41mVcCDuM"/>
-</div>
-</div>
-</div>
-</section>
-<!-- Use Cases Grid -->
-<section class="py-24 bg-surface-container-lowest" id="caracteristicas">
-<div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop">
-<div class="text-center mb-16">
-<h2 class="font-headline-md text-headline-md text-on-surface mb-4">Para cada hito importante</h2>
-<p class="font-body-md text-body-md text-on-surface-variant">La elegancia se adapta a cualquier celebración.</p>
-</div>
-<div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-<!-- Card 1 -->
-<div class="group relative rounded-2xl overflow-hidden aspect-[3/4] soft-shadow cursor-pointer">
-<div class="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors duration-500 z-10"></div>
-<img alt="Bodas" class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" data-alt="An elegant wedding table setting with white floral centerpieces, crystal glasses, and soft natural lighting coming from a nearby window. The mood is romantic and high-end luxury. The color palette features whites, soft greens, and touches of gold, fitting a minimalist premium aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC37LIcQSWC9ZcTe8bN4vlVbcY-pQCCWNlrrttqJSzzjN8h7AcpRMvJl0PiDZuxhT56z2fZsOTmxcQck0b6M1YQ-hkqQ_YnQo-DwzHQbfr7yLJnNAFADQZhaoCYWmXZdDdTf0UcvhrxMqPZqcBii6hjl7AzofeoBwi_q3xvIwHd2yo8vHulz7vi0SFYC0zBOkP_7rwHeehEyA7IhJcoPRq0trsD0qRPxGKDO_UICXhITArEHH-NkpyFDrCmp8CvUvM9jiSJQwlAltg"/>
-<div class="absolute bottom-0 left-0 right-0 p-8 z-20 bg-gradient-to-t from-black/80 to-transparent">
-<h3 class="font-headline-sm text-headline-sm text-white mb-2">Bodas</h3>
-<p class="font-body-md text-white/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform translate-y-2 group-hover:translate-y-0">Recopila los momentos no oficiales.</p>
-</div>
-</div>
-<!-- Card 2 -->
-<div class="group relative rounded-2xl overflow-hidden aspect-[3/4] soft-shadow cursor-pointer">
-<div class="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors duration-500 z-10"></div>
-<img alt="Comuniones y Bautizos" class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" data-alt="A beautifully decorated outdoor party space at dusk, featuring warm string lights hung above a long wooden table. The atmosphere is intimate, warm, and inviting. The color palette centers around warm ambient golds, deep twilight blues, and soft earthy tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAe8upHe9tLba658F0N_Imy62RXaByDlAqwFUBFubLTWSR6evBTYVkUWnyBwyuQDBcx29UJ2lW8BGnZQWVrNJihc4Wp48GALDESgc20wcxaTAdbAXWgYXXCzH3Jk1cqdU0ARhs4YBPmCIrEbPA2MVL42gTuHcUUqkleAlAHp_JlLP0Qw3NOeMkF_bXwzIY8ZJP8eJWimJGzh_aVwM9XRmR0eJDZwJHLQTs9hoJKOy4hwhXoOHoRC0l2ls6VUQBHDbqGiGtf1sg1I4g"/>
-<div class="absolute bottom-0 left-0 right-0 p-8 z-20 bg-gradient-to-t from-black/80 to-transparent">
-<h3 class="font-headline-sm text-headline-sm text-white mb-2">Comuniones y Bautizos</h3>
-<p class="font-body-md text-white/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform translate-y-2 group-hover:translate-y-0">Momentos familiares para siempre.</p>
-</div>
-</div>
-<!-- Card 3 -->
-<div class="group relative rounded-2xl overflow-hidden aspect-[3/4] soft-shadow cursor-pointer">
-<div class="absolute inset-0 bg-black/20 group-hover:bg-black/10 transition-colors duration-500 z-10"></div>
-<img alt="Eventos Privados" class="w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700" data-alt="A sophisticated private evening gala featuring people clinking champagne glasses. The lighting is moody and chic, with sharp contrasts and elegant bokeh. The color palette is dominated by deep charcoal, sparkling champagne gold, and crisp whites, evoking a luxury VIP experience." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCI5MFISbsXHrcPe4-Cn-wVddOJgDiyuqsn-vGJHihojVP4iwO2aVXfNvFJviNtp_PBeSR-Tn9ElkYfUx_yjV1NRzsNv9UfZ63z7Vdn9Q4_Q9AH3S_yKX1vX3Fk2KKGa0kHmsxtE4ICr_iBaRpdP5U5052q0aOTJLWKH2HMjPa7BRgaV71ohbe6rl4AtIXwsm3giRMmwEMFDGbZ3FMif9KEGOOQLOpkPhAmvmZltVGQ71aTWZO7aEdrYxZ05H1iTY4dL8v8uL02n3Q"/>
-<div class="absolute bottom-0 left-0 right-0 p-8 z-20 bg-gradient-to-t from-black/80 to-transparent">
-<h3 class="font-headline-sm text-headline-sm text-white mb-2">Eventos Privados</h3>
-<p class="font-body-md text-white/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 transform translate-y-2 group-hover:translate-y-0">Galas y aniversarios exclusivos.</p>
-</div>
-</div>
-</div>
-</div>
-</section>
-<!-- Footer / CTA -->
-<footer class="bg-surface-container-lowest dark:bg-inverse-surface w-full py-24 relative overflow-hidden">
-<div class="absolute inset-0 opacity-5" style="background-image: radial-gradient(#d4af37 1px, transparent 1px); background-size: 32px 32px;"></div>
-<div class="max-w-container-max mx-auto px-margin-mobile md:px-margin-desktop relative z-10 text-center">
-<h2 class="font-headline-md text-headline-md text-on-surface dark:text-primary-fixed mb-8 max-w-2xl mx-auto">
-                Haz que los recuerdos de tu evento duren para siempre.
-            </h2>
-<button class="login-trigger inline-flex items-center justify-center gap-3 bg-surface border border-outline-variant text-on-surface font-label-md text-label-md uppercase px-8 py-4 rounded-full hover:bg-surface-container-low transition-colors duration-300 shadow-sm mb-16">
-<svg class="w-5 h-5" fill="none" viewbox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"></path>
-<path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"></path>
-<path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"></path>
-<path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"></path>
-</svg>
-                Crear Evento con Google
-            </button>
-<div class="flex flex-col md:flex-row justify-between items-center space-y-8 md:space-y-0 pt-8 border-t border-outline-variant/30">
-<span class="font-headline-sm text-headline-sm text-primary dark:text-primary-fixed italic">EventSnap</span>
-<div class="flex space-x-8">
-<a class="font-body-md text-body-md text-on-surface-variant dark:text-on-tertiary-fixed-variant hover:text-primary transition-colors" href="#">Privacy Policy</a>
-<a class="font-body-md text-body-md text-on-surface-variant dark:text-on-tertiary-fixed-variant hover:text-primary transition-colors" href="#">Terms of Service</a>
-<a class="font-body-md text-body-md text-on-surface-variant dark:text-on-tertiary-fixed-variant hover:text-primary transition-colors" href="#">Contact Us</a>
-<a class="font-body-md text-body-md text-on-surface-variant dark:text-on-tertiary-fixed-variant hover:text-primary transition-colors" href="#">Press Kit</a>
-</div>
-<span class="font-body-md text-body-md text-on-surface-variant">© 2024 EventSnap. Crafting Timeless Memories.</span>
-</div>
-</div>
+<body class="landing-body">
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
+
+<header class="site-header">
+  <div class="container site-header__inner">
+    <a class="brand" href="/">
+      <img src="/assets/favicon.svg" alt="" width="32" height="32">
+      EventSnap
+    </a>
+    <nav class="site-nav" aria-label="Navegación principal">
+      <a class="nav-link" href="#como-funciona">Cómo funciona</a>
+      <a class="nav-link" href="#live-wall">Live Wall</a>
+      <a class="nav-link" href="#privacidad">Privacidad</a>
+      <a class="nav-link" href="#limites-beta">Límites de la beta</a>
+      <a class="nav-link" href="#preguntas">Preguntas</a>
+    </nav>
+    <div class="header-actions">
+      <button type="button" class="btn btn--ghost login-trigger">Ya tengo cuenta</button>
+      <a class="btn btn--primary" href="mailto:eventsnap.contacto@gmail.com?subject=Lista%20de%20espera%20EventSnap&amp;body=Hola%2C%20quiero%20apuntarme%20a%20la%20lista%20de%20espera%20de%20la%20beta%20de%20EventSnap.">Lista de espera</a>
+    </div>
+  </div>
+</header>
+
+<main id="contenido">
+  <!-- Hero -->
+  <section class="hero">
+    <div class="container hero__grid">
+      <div class="hero__copy">
+        <p class="beta-pill">Beta · Acceso por invitación</p>
+        <h1 class="display">Las fotos de tu evento, <span class="accent-italic">desde los ojos de tus invitados.</span></h1>
+        <p class="lead">En una boda, un cumpleaños, una comunión o un evento de empresa, tus invitados escanean el QR de las mesas y suben fotos y vídeos cortos desde el navegador, sin instalar nada ni crear cuenta. Tú los reúnes en tu álbum y, si quieres, los proyectas en el Live Wall.</p>
+        <div class="hero__ctas">
+          <button type="button" class="btn btn--gold btn--lg login-trigger" data-login-intent="invitation">
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+            Tengo código de invitación
+          </button>
+          <button type="button" class="btn btn--outline btn--lg login-trigger" data-login-intent="host">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+            Ya tengo cuenta
+          </button>
+        </div>
+        <p class="hero__note">¿Todavía no tienes invitación? <a href="mailto:eventsnap.contacto@gmail.com?subject=Lista%20de%20espera%20EventSnap&amp;body=Hola%2C%20quiero%20apuntarme%20a%20la%20lista%20de%20espera%20de%20la%20beta%20de%20EventSnap.">Apúntate a la lista de espera por correo</a> y te avisaremos cuando podamos darte acceso. Sin contraseñas ni datos de pago por correo.</p>
+        <ul class="hero__audiences" aria-label="Tipos de evento">
+          <li class="badge badge--gold">Bodas</li>
+          <li class="badge">Cumpleaños</li>
+          <li class="badge">Comuniones y bautizos</li>
+          <li class="badge">Aniversarios</li>
+          <li class="badge">Empresas</li>
+        </ul>
+      </div>
+
+      <figure class="demo" aria-label="Demostración ilustrativa del flujo de EventSnap">
+        <div class="demo__stage" aria-hidden="true">
+          <div class="demo__wall">
+            <h3>Live Wall</h3>
+            <div class="wall-screen"><span>Lucía &amp; Marco</span></div>
+          </div>
+          <div class="phone">
+            <div class="phone__screen">
+              <div class="phone__notch"></div>
+              <div class="phone__event">
+                <p class="serif">Lucía &amp; Marco</p>
+                <p>Sube tus fotos del gran día</p>
+              </div>
+              <div class="qr-card">
+                <svg viewBox="0 0 100 100" role="img" aria-label="Código QR de ejemplo, solo ilustrativo">
+                  <rect width="100" height="100" fill="#fff"/>
+                  <g fill="#211d16">
+                    <path d="M6 6h24v24H6zM12 12v12h12V12z" fill-rule="evenodd"/>
+                    <rect x="16" y="16" width="4" height="4"/>
+                    <path d="M70 6h24v24H70zM76 12v12h12V12z" fill-rule="evenodd"/>
+                    <rect x="80" y="16" width="4" height="4"/>
+                    <path d="M6 70h24v24H6zM12 76v12h12V76z" fill-rule="evenodd"/>
+                    <rect x="16" y="80" width="4" height="4"/>
+                    <rect x="38" y="8" width="6" height="6"/><rect x="50" y="8" width="6" height="6"/>
+                    <rect x="44" y="18" width="6" height="6"/><rect x="58" y="16" width="6" height="6"/>
+                    <rect x="38" y="28" width="6" height="6"/><rect x="52" y="28" width="6" height="6"/>
+                    <rect x="8" y="38" width="6" height="6"/><rect x="20" y="44" width="6" height="6"/>
+                    <rect x="34" y="40" width="6" height="6"/><rect x="46" y="44" width="6" height="6"/>
+                    <rect x="60" y="38" width="6" height="6"/><rect x="74" y="42" width="6" height="6"/>
+                    <rect x="86" y="38" width="6" height="6"/><rect x="40" y="56" width="6" height="6"/>
+                    <rect x="54" y="54" width="6" height="6"/><rect x="68" y="58" width="6" height="6"/>
+                    <rect x="84" y="54" width="6" height="6"/><rect x="10" y="56" width="6" height="6"/>
+                    <rect x="24" y="60" width="6" height="6"/><rect x="40" y="70" width="6" height="6"/>
+                    <rect x="52" y="76" width="6" height="6"/><rect x="66" y="70" width="6" height="6"/>
+                    <rect x="80" y="74" width="6" height="6"/><rect x="44" y="88" width="6" height="6"/>
+                    <rect x="62" y="86" width="6" height="6"/><rect x="78" y="88" width="6" height="6"/>
+                    <rect x="90" y="84" width="6" height="6"/>
+                  </g>
+                </svg>
+                <p>QR de ejemplo · ilustrativo</p>
+              </div>
+              <p class="phone__cta">Subir foto o vídeo</p>
+              <p class="phone__hint">Sin app · Sin cuenta · Vídeo de hasta 6 s</p>
+            </div>
+          </div>
+          <div class="demo__album">
+            <h3>Álbum del anfitrión</h3>
+            <div class="thumb-grid">
+              <span class="thumb thumb--a"></span><span class="thumb thumb--b"></span><span class="thumb thumb--c"></span>
+              <span class="thumb thumb--d"></span><span class="thumb thumb--e"></span><span class="thumb thumb--f"></span>
+            </div>
+          </div>
+        </div>
+        <figcaption class="demo__caption">Así fluye: el invitado escanea, el álbum se llena y el muro lo proyecta. Maqueta ilustrativa.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Cómo funciona -->
+  <section class="section section--band" id="como-funciona" aria-labelledby="como-titulo">
+    <div class="container">
+      <div class="section__head">
+        <p class="eyebrow">Cómo funciona</p>
+        <h2 class="title" id="como-titulo">Tres pasos y a celebrar</h2>
+        <p>El anfitrión prepara el evento una vez; los invitados solo tienen que escanear y subir.</p>
+      </div>
+      <div class="grid grid--3">
+        <article class="card step-card">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          <span class="step-card__num" aria-hidden="true">1</span>
+          <h3>El anfitrión crea su evento</h3>
+          <p>Con su cuenta de Google crea el evento con nombre y fecha, elige un tema para la página de invitados y obtiene el enlace, el QR descargable y un cartel imprimible para las mesas.</p>
+        </article>
+        <article class="card step-card">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>
+          <span class="step-card__num" aria-hidden="true">2</span>
+          <h3>Tus invitados escanean</h3>
+          <p>Sin app y sin cuenta: abren el enlace del QR en el navegador y suben fotos (se comprimen al subir) o vídeos cortos de hasta 6 segundos, también desde su galería.</p>
+        </article>
+        <article class="card step-card">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+          <span class="step-card__num" aria-hidden="true">3</span>
+          <h3>Álbum y Live Wall</h3>
+          <p>Todo llega a tu álbum. Puedes revisarlo, destacar lo mejor, descargar el contenido y decidir qué se proyecta en la pantalla del evento.</p>
+        </article>
+      </div>
+      <p class="flow-strip" aria-label="Flujo de EventSnap">
+        <span>Invitado con QR</span>
+        <span class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        <span>Álbum del anfitrión</span>
+        <span class="flow-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        <span>Live Wall en pantalla grande</span>
+      </p>
+    </div>
+  </section>
+
+  <!-- Live Wall -->
+  <section class="section" id="live-wall" aria-labelledby="wall-titulo">
+    <div class="container split">
+      <div class="stack stack--lg">
+        <div class="stack">
+          <p class="eyebrow">Live Wall</p>
+          <h2 class="title" id="wall-titulo">El alma de la fiesta, en <span class="accent-italic">pantalla grande</span></h2>
+          <p class="lead">El Live Wall proyecta en una pantalla del evento las fotos y vídeos que van llegando, sin recargar la página. Tú decides si se muestran al momento o si prefieres revisarlos antes.</p>
+        </div>
+        <ul class="check-list">
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg><span>Se actualiza en tiempo real a medida que tus invitados suben contenido.</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg><span>Revisión previa opcional: nada se proyecta hasta que lo apruebas. También puedes ocultar medios y destacar tus favoritos.</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg><span>El QR en la esquina de la pantalla invita a seguir subiendo durante toda la celebración.</span></li>
+        </ul>
+      </div>
+      <figure class="wall-mock" aria-label="Maqueta ilustrativa del Live Wall">
+        <div class="wall-mock__screen" aria-hidden="true">
+          <div class="wall-mock__qr">
+            <svg viewBox="0 0 100 100"><rect width="100" height="100" fill="#fff"/><g fill="#211d16"><path d="M6 6h24v24H6zM12 12v12h12V12z" fill-rule="evenodd"/><path d="M70 6h24v24H70zM76 12v12h12V12z" fill-rule="evenodd"/><path d="M6 70h24v24H6zM12 76v12h12V76z" fill-rule="evenodd"/><rect x="42" y="10" width="8" height="8"/><rect x="56" y="22" width="8" height="8"/><rect x="40" y="42" width="8" height="8"/><rect x="62" y="44" width="8" height="8"/><rect x="82" y="42" width="8" height="8"/><rect x="44" y="66" width="8" height="8"/><rect x="64" y="74" width="8" height="8"/><rect x="84" y="66" width="8" height="8"/></g></svg>
+            <p>Escanea y sube</p>
+          </div>
+          <p class="serif">Lucía &amp; Marco</p>
+          <p>Foto de una invitada · hace un momento</p>
+        </div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- Casos de uso -->
+  <section class="section section--band" id="eventos" aria-labelledby="eventos-titulo">
+    <div class="container">
+      <div class="section__head">
+        <p class="eyebrow">Para cada celebración</p>
+        <h2 class="title" id="eventos-titulo">Hecho para bodas, listo para todo lo demás</h2>
+        <p>La misma sencillez para cualquier evento donde la gente hace fotos con el móvil.</p>
+      </div>
+      <div class="grid grid--3">
+        <article class="card use-card">
+          <div class="use-card__art use-card__art--wedding" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="15" r="5.5"/><circle cx="15" cy="15" r="5.5"/><path d="m12 3 1.8 2.6L12 8.2 10.2 5.6z"/></svg>
+          </div>
+          <div class="use-card__body">
+            <h3>Bodas</h3>
+            <p>Las fotos que el fotógrafo no puede hacer: las de dentro de la fiesta, desde cada mesa. Con cartel QR imprimible y muro para el banquete.</p>
+          </div>
+        </article>
+        <article class="card use-card">
+          <div class="use-card__art use-card__art--family" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="10" cy="7" r="4"/><path d="M17 11a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <div class="use-card__body">
+            <h3>Cumpleaños, comuniones y bautizos</h3>
+            <p>Reúne las fotos de toda la familia en un solo álbum del anfitrión, sin perseguir a nadie por chats para que te las pase.</p>
+          </div>
+        </article>
+        <article class="card use-card">
+          <div class="use-card__art use-card__art--company" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>
+          </div>
+          <div class="use-card__body">
+            <h3>Eventos de empresa</h3>
+            <p>Cenas, galas y celebraciones de equipo con las fotos de los asistentes proyectadas en directo y un álbum para compartir después.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Moderación y privacidad -->
+  <section class="section" id="privacidad" aria-labelledby="privacidad-titulo">
+    <div class="container">
+      <div class="honest-box stack stack--lg">
+        <div class="section__head">
+          <p class="eyebrow">Moderación y privacidad</p>
+          <h2 class="title" id="privacidad-titulo">Honestos sobre lo que EventSnap es (y lo que no)</h2>
+        </div>
+        <p class="lead">El álbum de tu evento se abre con su enlace o QR, sin cuenta para los invitados. Es cómodo, y tiene una consecuencia que debes conocer: <strong>es un enlace no enlazado, no un álbum con contraseña</strong>. Quien tenga el enlace puede ver el álbum y subir contenido, así que comparte el QR solo con tus invitados y no lo publiques en abierto.</p>
+        <ul class="check-list">
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4.5"/></svg><span><strong>Revisión previa si la activas:</strong> las fotos nuevas quedan pendientes y no salen en el Live Wall hasta que las apruebas. Sin revisión, se proyectan al momento.</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg><span><strong>Retención de 30 días:</strong> cada foto y vídeo se conserva 30 días desde su subida y después se elimina de EventSnap. Descarga tu álbum antes de que caduque; no es una copia de seguridad permanente.</span></li>
+          <li><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span><strong>URL directa:</strong> ocultar un medio lo retira del álbum y del muro, pero quien ya tenga su URL directa podría seguir abriéndola hasta que el archivo se elimine. Si aparece algo que no debería estar, elimínalo o escríbenos para pedir su retirada.</span></li>
+        </ul>
+        <p class="muted">Los detalles están en la <a href="/privacidad.html">política de privacidad</a> y los <a href="/terminos.html">términos de uso</a>. ¿Dudas? Escríbenos desde <a href="/contacto.html">contacto</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Límites de la beta -->
+  <section class="section section--band" id="limites-beta" aria-labelledby="limites-titulo">
+    <div class="container">
+      <div class="section__head">
+        <p class="eyebrow">Beta</p>
+        <h2 class="title" id="limites-titulo">Límites actuales, sin letra pequeña</h2>
+        <p>EventSnap está en beta y el acceso de nuevos anfitriones es por invitación. Esto es lo que permite hoy; si cambia, actualizaremos esta página y los <a href="/terminos.html">términos de uso</a>.</p>
+      </div>
+      <div class="grid grid--3">
+        <article class="card limit-card">
+          <p class="limit-card__value">2 eventos</p>
+          <h3>Por anfitrión</h3>
+          <p>Cada anfitrión puede tener hasta 2 eventos en la interfaz actual.</p>
+        </article>
+        <article class="card limit-card">
+          <p class="limit-card__value">200 MB</p>
+          <h3>Almacenamiento beta</h3>
+          <p>El límite actual por anfitrión es de 200 MB. Tu panel muestra cuánto llevas usado y te avisa antes de llenarlo.</p>
+        </article>
+        <article class="card limit-card">
+          <p class="limit-card__value">30 días</p>
+          <h3>Retención</h3>
+          <p>Las fotos y vídeos se conservan 30 días desde su subida. Descarga tu álbum con tiempo.</p>
+        </article>
+        <article class="card limit-card">
+          <p class="limit-card__value">6 s</p>
+          <h3>Vídeo corto</h3>
+          <p>Los vídeos de invitados duran hasta 6 segundos; las fotos se comprimen al subir para ocupar menos.</p>
+        </article>
+        <article class="card limit-card">
+          <p class="limit-card__value">Sin cuenta</p>
+          <h3>Para invitados</h3>
+          <p>Quien escanea el QR no necesita app ni registro: solo el enlace de tu evento.</p>
+        </article>
+        <article class="card limit-card">
+          <p class="limit-card__value">Por invitación</p>
+          <h3>Acceso de anfitriones</h3>
+          <p>Si tienes código de invitación, canjéalo al entrar con Google. Si no, <a href="mailto:eventsnap.contacto@gmail.com?subject=Lista%20de%20espera%20EventSnap&amp;body=Hola%2C%20quiero%20apuntarme%20a%20la%20lista%20de%20espera%20de%20la%20beta%20de%20EventSnap.">apúntate a la lista de espera</a>. Más adelante habrá planes de pago; todavía no hemos fijado precios y no te cobraremos nada sin avisarte antes.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section faq" id="preguntas" aria-labelledby="preguntas-titulo">
+    <div class="container--narrow">
+      <div class="section__head">
+        <p class="eyebrow">Preguntas frecuentes</p>
+        <h2 class="title" id="preguntas-titulo">Antes de tu evento</h2>
+      </div>
+      <details><summary>¿Mis invitados necesitan app o cuenta?</summary><p>No. Escanean el QR o abren el enlace de tu evento en el navegador del móvil y suben fotos o vídeos cortos sin instalar nada ni registrarse. Pueden indicar su nombre si quieren, pero es opcional.</p></details>
+      <details><summary>Tengo un código de invitación, ¿cómo lo uso?</summary><p>Pulsa «Tengo código de invitación», entra con tu cuenta de Google y escribe el código cuando te lo pidamos. Si es válido, tu cuenta de anfitrión quedará activada y pasarás a tu panel.</p></details>
+      <details><summary>¿Quién puede ver las fotos?</summary><p>El anfitrión, desde su cuenta, y cualquier persona que tenga el enlace o QR del evento: con él se puede ver el álbum y subir contenido. Es un enlace no enlazado, no un álbum con contraseña, así que compártelo solo con tus invitados y no lo publiques en abierto.</p></details>
+      <details><summary>¿Puedo moderar lo que sale en el muro?</summary><p>Sí. Puedes activar la revisión previa para aprobar cada medio antes de que se proyecte en el Live Wall, ocultar medios del álbum y destacar tus favoritos. Ten en cuenta que ocultar no revoca la URL directa de un archivo ya compartido; para retirarlo del todo, elimínalo.</p></details>
+      <details><summary>¿Cuánto tiempo se guardan las fotos y vídeos?</summary><p>30 días desde que se sube cada archivo. Después se eliminan de EventSnap, así que descarga tu álbum con tiempo; no lo uses como único archivo de tus recuerdos.</p></details>
+      <details><summary>¿Qué pasa si se llena el almacenamiento?</summary><p>Tu panel muestra el espacio usado frente a tu límite (200 MB en la beta actual) y avisa cuando te acercas. Si necesitas más espacio para tu evento, escríbenos a <a href="mailto:eventsnap.contacto@gmail.com">eventsnap.contacto@gmail.com</a> y lo miramos contigo.</p></details>
+      <details><summary>Ya tengo cuenta, ¿cómo entro?</summary><p>Pulsa «Ya tengo cuenta» y accede con la misma cuenta de Google de tu perfil de anfitrión. Pasarás directamente a tu panel.</p></details>
+      <details><summary>¿Cómo me apunto a la beta si no tengo invitación?</summary><p>Escríbenos a <a href="mailto:eventsnap.contacto@gmail.com?subject=Lista%20de%20espera%20EventSnap&amp;body=Hola%2C%20quiero%20apuntarme%20a%20la%20lista%20de%20espera%20de%20la%20beta%20de%20EventSnap.">eventsnap.contacto@gmail.com</a> pidiendo entrar en la lista de espera. Te avisaremos cuando podamos activar nuevos anfitriones.</p></details>
+      <details><summary>¿Cuánto costará EventSnap?</summary><p>Durante la beta el acceso es por invitación y con los límites de esta página. Cuando lancemos planes de pago lo anunciaremos con sus precios antes de cobrar nada a nadie.</p></details>
+    </div>
+  </section>
+
+  <!-- CTA final -->
+  <section class="section section--band final-cta" aria-labelledby="cta-titulo">
+    <div class="container">
+      <p class="eyebrow">Beta por invitación</p>
+      <h2 class="title" id="cta-titulo">¿Quieres usar EventSnap en tu próximo evento?</h2>
+      <p class="lead">Si ya tienes código de invitación, actívalo ahora. Si todavía no, déjanos tu correo en la lista de espera y te avisaremos en cuanto podamos darte acceso.</p>
+      <div class="hero__ctas">
+        <button type="button" class="btn btn--gold btn--lg login-trigger" data-login-intent="invitation">Tengo código de invitación</button>
+        <a class="btn btn--primary btn--lg" href="mailto:eventsnap.contacto@gmail.com?subject=Lista%20de%20espera%20EventSnap&amp;body=Hola%2C%20quiero%20apuntarme%20a%20la%20lista%20de%20espera%20de%20la%20beta%20de%20EventSnap.">Unirme a la lista de espera</a>
+        <button type="button" class="btn btn--outline btn--lg login-trigger" data-login-intent="host">Ya tengo cuenta</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="container">
+    <div class="site-footer__grid">
+      <div>
+        <a class="brand" href="/">
+          <img src="/assets/favicon.svg" alt="" width="32" height="32">
+          EventSnap
+        </a>
+        <p class="muted">Fotos y vídeos de tus invitados por QR, sin app ni cuenta para ellos. Álbum del anfitrión y Live Wall para bodas y otros eventos. Actualmente en beta por invitación.</p>
+      </div>
+      <nav aria-labelledby="footer-producto">
+        <h2 id="footer-producto">Producto</h2>
+        <ul class="footer-links">
+          <li><a href="#como-funciona">Cómo funciona</a></li>
+          <li><a href="#live-wall">Live Wall</a></li>
+          <li><a href="#limites-beta">Límites de la beta</a></li>
+          <li><a href="#preguntas">Preguntas frecuentes</a></li>
+        </ul>
+      </nav>
+      <nav aria-labelledby="footer-legal">
+        <h2 id="footer-legal">Legal y contacto</h2>
+        <ul class="footer-links">
+          <li><a href="/privacidad.html">Política de privacidad</a></li>
+          <li><a href="/terminos.html">Términos de uso</a></li>
+          <li><a href="/contacto.html">Contacto</a></li>
+          <li><a href="mailto:eventsnap.contacto@gmail.com">eventsnap.contacto@gmail.com</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="site-footer__legal">
+      <span>© 2026 EventSnap. Todos los derechos reservados.</span>
+      <span>Beta: acceso de anfitriones por invitación y lista de espera.</span>
+    </div>
+  </div>
 </footer>
 
-<!-- Invite Modal -->
-<div id="inviteModal" class="modal-overlay hidden">
-    <div class="modal-content">
-        <h2>Bienvenido</h2>
-        <p>Introduce tu código de invitación para continuar.</p>
-        <input type="text" id="inviteCodeInput" class="input-field" placeholder="Código de Invitación">
-        <button id="validateBtn" class="btn-primary" type="button">Validar y Entrar</button>
-        <p id="inviteError"></p>
+<!-- Acceso de anfitriones: cuenta existente, código de invitación o lista de espera. -->
+<div id="invitationModal" class="modal-overlay access-modal hidden" role="dialog" aria-modal="true" aria-labelledby="invitationTitle" aria-describedby="invitationMessage">
+  <div class="modal">
+    <h2 class="modal__title" id="invitationTitle">Acceso de anfitriones</h2>
+    <p class="muted" id="invitationMessage"></p>
+    <div class="access-modal__account hidden" id="invitationAccount">
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a7 7 0 0 1 14 0v1"/></svg>
+      <span id="invitationAccountEmail"></span>
     </div>
+    <div class="alert alert--error hidden" id="invitationError" role="alert"></div>
+    <form id="invitationForm" class="hidden" novalidate>
+      <div class="field">
+        <label class="label" for="accessCode">Código de invitación</label>
+        <input class="input code-input" id="accessCode" name="accessCode" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="64" placeholder="XXXX-XXXX-XXXX" aria-describedby="accessCodeHint">
+        <p class="hint" id="accessCodeHint">Escríbelo tal como te lo dimos. Solo se puede canjear con tu cuenta de Google.</p>
+      </div>
+      <div class="modal__actions">
+        <button class="btn btn--gold" id="invitationSubmitBtn" type="submit">Activar mi cuenta</button>
+      </div>
+    </form>
+    <p class="access-modal__alt">¿No tienes código? <a href="mailto:eventsnap.contacto@gmail.com?subject=Lista%20de%20espera%20EventSnap&amp;body=Hola%2C%20quiero%20apuntarme%20a%20la%20lista%20de%20espera%20de%20la%20beta%20de%20EventSnap.">Apúntate a la lista de espera</a> y te avisaremos cuando podamos darte acceso.</p>
+    <div class="modal__actions">
+      <button class="btn btn--outline" id="invitationSignOutBtn" type="button">Cerrar sesión</button>
+      <button class="btn btn--ghost" id="invitationCloseBtn" type="button">Cerrar</button>
+    </div>
+  </div>
 </div>
 
-<script type="module" src="js/firebase-config.js"></script>
-<script type="module" src="js/auth.js"></script>
-</body></html>
+<script type="module" src="/js/auth.js"></script>
+</body>
+</html>

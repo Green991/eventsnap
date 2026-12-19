@@ -1,95 +1,358 @@
 rules_version = '2';
+
+// EventSnap Phase 0 rules.
+//
+// Important deployment notes:
+// - Backfill slugs/{slug} for every existing event BEFORE deploying these
+//   rules, otherwise legacy public slug lookup stops working.
+// - Confirm the real R2 public-media host and add it to isR2MediaUrl() if it
+//   is a custom domain. The patterns below intentionally do not accept an
+//   arbitrary external host.
+// - User/host creation, invitation validation, quota accounting, retention
+//   cleanup and admin operations run in the trusted backend (Cloud
+//   Functions + Admin SDK, see docs/backend.md). Clients cannot create
+//   users or edit role/plan/quota fields. The `admin: true` custom claim
+//   deliberately grants NO direct data access in these rules: every admin
+//   action goes through a callable that re-verifies the claim server-side.
+
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // 1. Invitation Codes
-    // Solo usuarios autenticados (Google Auth) pueden leer códigos para validarlos.
-    match /invitation_codes/{codeId} {
-      allow read: if request.auth != null;
+    function signedIn() {
+      return request.auth != null;
     }
 
-    // 2. Users
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function isHost() {
+      // A suspended host cannot create slugs/events or edit its events,
+      // even with a still-valid token. Legacy profiles without the
+      // `suspended` field are active.
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid))
+          .data.get('suspended', false) != true;
+    }
+
+    function ownerSuspended(event) {
+      // One extra document read per guest upload; events whose owner
+      // profile is missing (legacy) keep accepting uploads.
+      return 'owner_uid' in event
+        && exists(/databases/$(database)/documents/users/$(event.owner_uid))
+        && get(/databases/$(database)/documents/users/$(event.owner_uid))
+          .data.get('suspended', false) == true;
+    }
+
+    function validSlug(slug) {
+      return slug is string
+        && slug.size() >= 3
+        && slug.size() <= 60
+        && slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && !(slug in [
+          'admin', 'api', 'app', 'assets', 'contacto', 'dashboard', 'e',
+          'events', 'index', 'login', 'privacidad', 'privacy', 'registro',
+          'poster', 'register', 'terminos', 'terms', 'wall'
+        ]);
+    }
+
+    function validEventDate(value) {
+      return value == null
+        || (value is string
+          && value.matches('^20[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$'));
+    }
+
+    function validEventFields(data) {
+      // Phase 1 fields are optional so legacy-shaped creates still validate,
+      // but when present they must use the exact product enums. The current
+      // client always writes event_date, status and moderation_mode.
+      return data.keys().hasOnly([
+          'name', 'slug', 'theme', 'owner_uid', 'media_provider',
+          'wall_photo_duration_sec', 'created_at',
+          'event_date', 'status', 'moderation_mode'
+        ])
+        && data.keys().hasAll([
+          'name', 'slug', 'theme', 'owner_uid', 'media_provider',
+          'wall_photo_duration_sec', 'created_at'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 80
+        && validSlug(data.slug)
+        && data.theme in ['wedding', 'gym']
+        && data.owner_uid is string
+        && data.media_provider in ['firebase', 'r2']
+        && data.wall_photo_duration_sec is int
+        && data.wall_photo_duration_sec >= 3
+        && data.wall_photo_duration_sec <= 15
+        && data.created_at is timestamp
+        && (!('event_date' in data) || validEventDate(data.event_date))
+        && (!('status' in data) || data.status in ['active', 'closed', 'archived'])
+        && (!('moderation_mode' in data)
+          || data.moderation_mode in ['off', 'approval']);
+    }
+
+    function eventAcceptsUploads(event) {
+      // Legacy events without status are active.
+      return !('status' in event) || event.status == 'active';
+    }
+
+    function requiredInitialMediaStatus(event) {
+      return ('moderation_mode' in event && event.moderation_mode == 'approval')
+        ? 'pending'
+        : 'visible';
+    }
+
+    function eventData(eventId) {
+      return get(/databases/$(database)/documents/events/$(eventId)).data;
+    }
+
+    function isEventOwner(eventId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/events/$(eventId))
+        && eventData(eventId).owner_uid == request.auth.uid;
+    }
+
+    function validMediaPath(path, eventId) {
+      return path is string
+        && path.matches(
+          '^event_photos/' + eventId
+          + '/[0-9]{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4|webm|mov)$'
+        );
+    }
+
+    function mediaFileName(path) {
+      return path.split('/')[2];
+    }
+
+    function isFirebaseMediaUrl(url, eventId, path) {
+      return url.matches(
+        '^https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/event_photos%2F'
+        + eventId + '%2F' + mediaFileName(path)
+        + '\\?alt=media(&token=[A-Za-z0-9._~%+-]+)?$'
+      );
+    }
+
+    function isR2MediaUrl(url, path) {
+      // Add the exact production custom-media host here before deployment if
+      // PUBLIC_MEDIA_BASE_URL is neither an r2.dev subdomain nor this Worker.
+      return url.matches('^https://[a-z0-9-]+\\.r2\\.dev/' + path + '$')
+        || url.matches(
+          '^https://eventsnapr2\\.eventsnap-contacto\\.workers\\.dev/'
+          + path + '$'
+        );
+    }
+
+    function validPhotoCreate(eventId) {
+      let data = request.resource.data;
+      let event = eventData(eventId);
+      let commonKeys = [
+        'url', 'mediaUrl', 'uploader', 'createdAt', 'expiresAt',
+        'retentionDays', 'type', 'durationSec', 'mimeType', 'sizeMB',
+        'path', 'mediaProvider', 'status', 'featured'
+      ];
+      let photoKeys = data.keys().hasOnly(commonKeys)
+        && data.keys().hasAll(commonKeys);
+      let videoKeys = data.keys().hasOnly(commonKeys.concat(['hasAudio']))
+        && data.keys().hasAll(commonKeys.concat(['hasAudio']));
+
+      return exists(/databases/$(database)/documents/events/$(eventId))
+        && eventAcceptsUploads(event)
+        && !ownerSuspended(event)
+        && data.featured == false
+        && data.status == requiredInitialMediaStatus(event)
+        && ((data.type == 'photo' && photoKeys)
+          || (data.type == 'video' && videoKeys))
+        && data.uploader is string
+        && data.uploader.size() >= 1
+        && data.uploader.size() <= 60
+        && data.createdAt == request.time
+        && data.expiresAt is timestamp
+        && data.expiresAt > request.time + duration.value(29, 'd')
+        && data.expiresAt < request.time + duration.value(31, 'd')
+        && data.retentionDays == 30
+        && data.sizeMB is number
+        && data.sizeMB > 0
+        && data.sizeMB <= 12
+        && validMediaPath(data.path, eventId)
+        && data.url is string
+        && data.mediaUrl == data.url
+        && data.url.size() <= 2048
+        && data.url.matches('^https://[^\\s"<>]+$')
+        && (
+          (
+            data.type == 'photo'
+            && data.durationSec == null
+            && data.mimeType == 'image/jpeg'
+            && data.path.matches('.*\\.jpg$')
+            && (
+              (
+                data.mediaProvider == 'r2'
+                && event.media_provider == 'r2'
+                && isR2MediaUrl(data.url, data.path)
+              )
+              || (
+                data.mediaProvider == 'firebase'
+                && event.media_provider in ['firebase', 'r2']
+                && isFirebaseMediaUrl(data.url, eventId, data.path)
+              )
+            )
+          )
+          || (
+            data.type == 'video'
+            && data.mediaProvider == 'r2'
+            && isR2MediaUrl(data.url, data.path)
+            && data.durationSec is number
+            && data.durationSec > 0
+            && data.durationSec <= 7
+            && data.hasAudio is bool
+            && (
+              (data.mimeType == 'video/mp4' && data.path.matches('.*\\.mp4$'))
+              || (data.mimeType == 'video/webm' && data.path.matches('.*\\.webm$'))
+              || (data.mimeType == 'video/quicktime' && data.path.matches('.*\\.mov$'))
+            )
+          )
+        );
+    }
+
+    // Host profiles are private. Creation and privileged fields are backend
+    // only; the client may only remember which of its events is active.
     match /users/{userId} {
-      // El dueño puede leer y escribir todo.
-      // allow create: if request.auth != null && request.auth.uid == userId;
-      allow create: if request.auth != null; // DEBUG: Relaxed rule to fix registration issue
-      
-      // Permitimos leer a todo el mundo (necesario para que app.js lea el límite de cuota del dueño).
-      // NOTA: Esto expone el email del anfitrión. En producción idealmente se separaría en otro doc.
-      allow read: if true; 
-      
-      // El dueño puede actualizar todo.
-      allow update: if request.auth != null && request.auth.uid == userId;
-      
-      // Permitimos a "invitados" (sin login) actualizar SOLO el campo storage_used
-      // con límites para evitar abuso/costes inesperados.
-      allow update: if
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['storage_used']) &&
-        request.resource.data.storage_used is number &&
-        request.resource.data.storage_used >= 0 &&
-        resource.data.storage_used is number &&
-        request.resource.data.storage_used <= resource.data.storage_used + 25;
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create, delete: if false;
+      allow update: if isOwner(userId)
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['event_active_id'])
+        && (
+          !('event_active_id' in request.resource.data)
+          || request.resource.data.event_active_id == null
+          || (
+            request.resource.data.event_active_id is string
+            && request.resource.data.event_active_id.size() <= 128
+          )
+        );
     }
 
-    // 3. Events
-    match /events/{eventId} {
-      // Público puede leer (para cargar /app.html con el slug).
-      allow read: if true;
-      
-      // Solo usuarios registrados pueden crear eventos.
-      allow create: if request.auth != null;
-      
-      // Solo el dueño puede editar el evento.
-      allow update: if request.auth != null && resource.data.owner_uid == request.auth.uid;
+    // Invitation codes are never readable or writable from a client. They
+    // must be validated and consumed by a trusted backend.
+    match /invitation_codes/{codeId} {
+      allow read, write: if false;
+    }
 
-      // SUB-COLECCIÓN: FOTOS
-      // Permitimos a cualquiera (invitados) crear documentos de fotos.
-      // Soporta fotos y vídeos cortos.
+    // Backend-only collections: audit trail and pending object deletions.
+    // Not even the admin claim can read them directly; the admin panel goes
+    // through callables (adminListAudit) that verify the claim server-side.
+    match /audit_log/{entryId} {
+      allow read, write: if false;
+    }
+
+    match /deletion_queue/{entryId} {
+      allow read, write: if false;
+    }
+
+    // Public slug lookup without public event listing. A reservation is only
+    // valid when the event that will exist after the batch belongs to the
+    // caller and uses the same slug.
+    match /slugs/{slug} {
+      allow get: if slug.size() <= 60 && slug.matches('^[a-z0-9]+(-[a-z0-9]+)*$');
+      allow list: if false;
+      allow create: if isHost()
+        && validSlug(slug)
+        && request.resource.data.keys().hasOnly(['eventId', 'created_at'])
+        && request.resource.data.keys().hasAll(['eventId', 'created_at'])
+        && request.resource.data.eventId is string
+        && request.resource.data.eventId.size() >= 1
+        && request.resource.data.eventId.size() <= 128
+        && request.resource.data.created_at == request.time
+        && getAfter(
+          /databases/$(database)/documents/events/$(request.resource.data.eventId)
+        ).data.owner_uid == request.auth.uid
+        && getAfter(
+          /databases/$(database)/documents/events/$(request.resource.data.eventId)
+        ).data.slug == slug;
+      allow update, delete: if false;
+    }
+
+    match /events/{eventId} {
+      // Guests and the wall need the event document by ID. Listing is owner
+      // only; public discovery goes through slugs/{slug}.
+      allow get: if true;
+      allow list: if signedIn() && resource.data.owner_uid == request.auth.uid;
+
+      allow create: if isHost()
+        && validEventFields(request.resource.data)
+        && request.resource.data.owner_uid == request.auth.uid
+        && request.resource.data.created_at == request.time
+        && getAfter(
+          /databases/$(database)/documents/slugs/$(request.resource.data.slug)
+        ).data.eventId == eventId;
+
+      allow update: if isOwner(resource.data.owner_uid)
+        && isHost()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'name', 'theme', 'media_provider', 'wall_photo_duration_sec',
+          'event_date', 'status', 'moderation_mode'
+        ])
+        && request.resource.data.keys().hasOnly(
+          resource.data.keys().concat([
+            'name', 'theme', 'media_provider', 'wall_photo_duration_sec',
+            'event_date', 'status', 'moderation_mode'
+          ])
+        )
+        && (!('name' in request.resource.data)
+          || (request.resource.data.name is string
+            && request.resource.data.name.size() >= 1
+            && request.resource.data.name.size() <= 80))
+        && (!('theme' in request.resource.data)
+          || request.resource.data.theme in ['wedding', 'gym'])
+        && (!('media_provider' in request.resource.data)
+          || request.resource.data.media_provider in ['firebase', 'r2'])
+        && (!('wall_photo_duration_sec' in request.resource.data)
+          || (request.resource.data.wall_photo_duration_sec is int
+            && request.resource.data.wall_photo_duration_sec >= 3
+            && request.resource.data.wall_photo_duration_sec <= 15))
+        && (!('event_date' in request.resource.data)
+          || validEventDate(request.resource.data.event_date))
+        && (!('status' in request.resource.data)
+          || request.resource.data.status in ['active', 'closed', 'archived'])
+        && (!('moderation_mode' in request.resource.data)
+          || request.resource.data.moderation_mode in ['off', 'approval'])
+        && request.resource.data.slug == resource.data.slug
+        && request.resource.data.owner_uid == resource.data.owner_uid
+        && (!('created_at' in resource.data)
+          || request.resource.data.created_at == resource.data.created_at);
+
+      // Event deletion needs backend cleanup of slug, media and metadata.
+      allow delete: if false;
+
       match /photos/{photoId} {
-        allow read: if true;
-        allow create: if
-          request.resource.data.url is string &&
-          (
-            !('mediaUrl' in request.resource.data) ||
-            request.resource.data.mediaUrl is string
-          ) &&
-          request.resource.data.uploader is string &&
-          request.resource.data.createdAt != null &&
-          (
-            !('expiresAt' in request.resource.data) ||
-            request.resource.data.expiresAt is timestamp
-          ) &&
-          (
-            !('retentionDays' in request.resource.data) ||
-            (
-              request.resource.data.retentionDays is int &&
-              request.resource.data.retentionDays >= 1 &&
-              request.resource.data.retentionDays <= 30
-            )
-          ) &&
-          request.resource.data.path is string &&
-          (
-            !('mediaProvider' in request.resource.data) ||
-            request.resource.data.mediaProvider in ['firebase', 'r2']
-          ) &&
-          request.resource.data.sizeMB is number &&
-          request.resource.data.sizeMB >= 0 &&
-          request.resource.data.sizeMB <= 25 &&
-          request.resource.data.type in ['image', 'video'] &&
-          (
-            !('hasAudio' in request.resource.data) ||
-            request.resource.data.hasAudio is bool
-          ) &&
-          (
-            request.resource.data.type == 'image' ||
-            (
-              request.resource.data.durationSec is number &&
-              request.resource.data.durationSec >= 0 &&
-              request.resource.data.durationSec <= 6.1
-            )
-          );
-        allow delete: if request.auth != null; // Permitir borrar al dueño (o cualquier usuario auth por ahora)
+        // The wall/dashboard read by known event ID. This is an unlisted
+        // album, not a private ACL; PIN/ACL still needs a backend phase.
+        // Moderation state is enforced on write below and filtered by the
+        // wall client; hidden/pending media remains readable by direct URL.
+        allow get, list: if true;
+        allow create: if validPhotoCreate(eventId);
+        // Phase 1 moderation: only the event owner may change media state,
+        // and only the status/featured fields. Guests cannot approve or
+        // feature their own uploads, and no other field can be rewritten.
+        allow update: if isEventOwner(eventId)
+          && isHost()
+          && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['status', 'featured'])
+          && request.resource.data.keys().hasOnly(
+            resource.data.keys().concat(['status', 'featured'])
+          )
+          && (!('status' in request.resource.data)
+            || request.resource.data.status in ['visible', 'hidden', 'pending'])
+          && (!('featured' in request.resource.data)
+            || request.resource.data.featured is bool);
+        allow delete: if isEventOwner(eventId);
       }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

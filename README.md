@@ -1,213 +1,149 @@
-# 📸 EventSnap - Plataforma de Fotos en Tiempo Real
+# EventSnap
 
-**EventSnap** es una aplicación web para compartir fotos en eventos (bodas, fiestas, gimnasios) en tiempo real. Los invitados escanean un QR, toman fotos sin registrarse y estas aparecen instantáneamente en una proyección (Muro) y en la galería privada del anfitrión.
+EventSnap permite a los invitados de un evento subir fotos y vídeos escaneando
+un código QR, sin instalar una app ni crear una cuenta. El anfitrión gestiona
+el álbum desde su panel y puede proyectar los medios en un Live Wall.
 
----
+## Estado actual
 
-## 🚀 Características Principales
+- **Fase 0** endureció la seguridad (reglas de mínimo privilegio, sin XSS,
+  Worker R2 firmado, cabeceras CSP).
+- **Fase 1** completó el producto del anfitrión e invitado (tema/fecha/estado,
+  moderación previa, cartel QR, subida múltiple con reintento).
+- **Fase 2+3** añade sistema de diseño propio sin Tailwind CDN ni fuentes o
+  imágenes externas, landing y páginas rediseñadas, backend seguro con
+  Cloud Functions (Node 20, Admin SDK, región `europe-west1`), registro por
+  invitación validado en servidor y panel del dueño en `/admin`.
 
-*   **Sin Fricción:** Los invitados no necesitan descargar apps ni registrarse. Escanear y subir.
-*   **Muro en Vivo:** Proyección automática de fotos nuevas con animaciones ("Breaking News").
-*   **Gestión de Eventos:** Panel de control para anfitriones (Crear evento, elegir tema, ver QR).
-*   **Temas Dinámicos:** Soporte para múltiples estilos visuales (Boda Elegante, Gym/Deporte) con inyección de CSS.
-*   **Optimización:** Compresión de imágenes en el cliente (Canvas) para ahorrar datos y almacenamiento.
-*   **Descarga Masiva:** Generación de archivo `.zip` con todas las fotos del evento.
-*   **Seguridad:** Reglas de Firebase robustas para proteger datos y almacenamiento.
+Stack: Firebase Auth/Firestore/Storage + Cloud Functions + Cloudflare R2
+(vídeo y fotos de eventos R2, con fallback a Storage) + Vercel para el
+frontend estático. QR y ZIP se generan localmente con librerías vendorizadas.
 
----
+> El backend está implementado y probado en local, **sin desplegar**.
+> Desplegar Cloud Functions exige el plan **Blaze** de Firebase; consulta
+> [`docs/backend.md`](docs/backend.md) y
+> [`SECURITY_DEPLOYMENT.md`](SECURITY_DEPLOYMENT.md) antes de desplegar nada.
+> Las reglas nuevas requieren backfill de slugs y verificación de la
+> configuración real de Firebase/Cloudflare.
 
-## 🛠️ Stack Tecnológico
+## Rutas
 
-*   **Frontend:** HTML5, CSS3 (Variables), JavaScript (ES Modules).
-*   **Backend (Serverless):** Google Firebase v9.
-    *   **Authentication:** Google Sign-In.
-    *   **Firestore:** Base de datos NoSQL en tiempo real.
-    *   **Storage:** Almacenamiento de fotos.
-*   **Librerías Extra:** `JSZip` (para descargas masivas).
-*   **Despliegue:** Netlify (SPA con `_redirects`).
+- `/` — landing, acceso de anfitriones y canje de código de invitación.
+- `/dashboard.html` — panel del anfitrión.
+- `/admin` — panel del dueño (solo cuenta con custom claim `admin: true`;
+  sin claim muestra pantalla de denegado; sin backend desplegado, aviso
+  honesto de no disponible).
+- `/e/:slug` — cámara/subida para invitados.
+- `/wall/:slug` — Live Wall.
+- `/poster/:slug` — cartel imprimible A5/A4 con QR e instrucciones.
+- `/privacidad.html`, `/terminos.html`, `/contacto.html` — páginas legales y
+  de contacto. Son borradores pendientes de revisión legal y de completar los
+  datos del responsable.
 
----
+## Registro de anfitriones
 
-## 📂 Estructura del Proyecto
+Los anfitriones existentes entran con Google como siempre. Un anfitrión nuevo
+necesita un **código de invitación** creado por el dueño desde `/admin`
+(sección Códigos): el código se guarda en Firestore solo como hash, con
+caducidad y usos máximos, y se canjea atómicamente en la función
+`redeemInvitation`, que crea el perfil `users/{uid}` (plan beta, 200 MB).
+Sin código válido no hay registro; la alternativa pública es la lista de
+espera por correo. Ningún código vive en el cliente.
 
-```text
-public/
-├── css/
-│   ├── main.css           # Estilos base y utilidades
-│   ├── theme-wedding.css  # Tema Boda (Burbujas, fuentes elegantes)
-│   └── theme-gym.css      # Tema Gym (Neón, oscuro, textos agresivos)
-├── js/
-│   ├── firebase-config.js # Configuración de Firebase (API Keys)
-│   ├── auth.js            # Lógica de Login/Registro y validación de códigos
-│   ├── dashboard.js       # Panel de control: Galería, ZIP, Borrado
-│   ├── app.js             # App de cámara: Subida, Compresión, Detección de tema
-│   └── wall.js            # Muro: Listener en tiempo real, rotación de fotos
-├── index.html             # Landing Page y Login
-├── dashboard.html         # Panel del Anfitrión
-├── app.html               # Interfaz de cámara para invitados
-├── wall.html              # Interfaz de proyector (TV)
-└── _redirects             # Reglas de enrutamiento para Netlify
+El rol de dueño es el custom claim `admin: true`, verificado en servidor en
+toda función admin; nunca un campo editable en cliente. Bootstrap del primer
+admin (con credenciales de servicio del dueño, fuera del repo):
+
+```bash
+cd functions && npm install
+GOOGLE_APPLICATION_CREDENTIALS=/ruta/fuera/del/repo/clave.json \
+  node ../scripts/set-admin-claim.mjs --email <correo-del-dueño> --grant --yes
 ```
 
----
+Después hay que cerrar sesión y volver a entrar para refrescar el token.
 
-## 🧠 Arquitectura y Lógica Clave
+## Modelo de datos
 
-### 1. Autenticación Robusta (`auth.js`)
-El sistema usa valida códigos de invitación (`BODA2026`) y gestiona el login con Google.
-*   **Estrategia Anti-Fallo:** Usa `sessionStorage` para guardar temporalmente las credenciales de Google si Firebase tarda en inicializar, evitando condiciones de carrera (Race Conditions) al validar códigos tras el login.
+### `users/{uid}`
 
-### 2. Subida Optimizada (`app.js`)
-Para evitar llenar el almacenamiento y mejorar la velocidad en móviles 4G:
-1.  El usuario selecciona/toma foto.
-2.  Se procesa en un `<canvas>` oculto.
-3.  Se redimensiona a **máximo 1920px**.
-4.  Se comprime a **JPEG calidad 0.8**.
-5.  Se sube el `Blob` resultante a Firebase Storage.
+Perfil privado del anfitrión. Solo el propietario puede leerlo y el cliente
+solo puede actualizar `event_active_id`. Rol, plan, cuota y `suspended` son
+campos de backend; el cliente no puede crear usuarios ni autoeditarlos. Un
+anfitrión suspendido no puede crear/editar eventos ni recibir subidas
+(reglas + espejo `owner_suspended` en sus eventos para el Worker R2).
 
-### 3. Muro en Tiempo Real (`wall.js`)
-Escucha cambios en la subcolección `photos` de Firestore.
-*   **Nuevas fotos:** Interrumpe la rotación y muestra la foto con animación "Pop In".
-*   **Rotación:** Si no hay fotos nuevas, rota las existentes cada 8 segundos.
+### `events/{eventId}`
 
-### 4. Sistema de Archivos y Cuotas
-*   **Storage Paths:** `event_photos/{eventId}/{randomName}.jpg`
-*   **Limpieza:** Al borrar una foto, el sistema intenta borrarla de Storage. Si no existe (error `object-not-found`), procede a borrar el documento de Firestore para mantener la consistencia "Orphaned File Handling".
+Campos: `name`, `slug`, `theme`, `owner_uid`, `media_provider`,
+`wall_photo_duration_sec`, `created_at`, y desde Fase 1 `event_date`
+(`YYYY-MM-DD` o `null`), `status` (`active`|`closed`|`archived`) y
+`moderation_mode` (`off`|`approval`). Los eventos legacy sin estos campos se
+interpretan como activos, sin fecha y sin revisión previa. El backend añade
+`nameLower` (búsqueda) y `owner_suspended` (espejo de suspensión); ninguno es
+editable desde cliente. Un evento cerrado o archivado no acepta subidas: lo
+comprueban la UI, las reglas de Firestore/Storage y el Worker R2.
 
----
+### `slugs/{slug}`
 
-## 💾 Modelos de Datos (Firestore)
+Reserva pública de slug con `eventId` y `created_at`. Permite resolver
+`/e/:slug` sin dar acceso público a listar todos los eventos. La creación del
+evento y la reserva del slug se hacen en un batch atómico.
 
-### Colección `users`
-Datos del anfitrión y su consumo.
-```json
-{
-  "email": "user@gmail.com",
-  "role": "host",
-  "plan_storage_limit": 200, // MB
-  "storage_used": 15.5, // MB
-  "event_active_id": "auto-id-evento",
-  "invitedByCode": "BODA2026"
-}
+### `events/{eventId}/photos/{photoId}`
+
+Metadatos validados del medio: URL, nombre opcional del invitado, tipo, MIME,
+tamaño, ruta, proveedor, fecha de creación y caducidad a 30 días, más
+`status` (`visible`|`hidden`|`pending`), `featured` y `uploaderLower`
+(búsqueda, backend). Al crear, el invitado solo puede aportar el estado
+inicial que dicta el evento y `featured: false`. Ocultar un medio lo retira
+del muro, pero no revoca su URL directa.
+
+### Colecciones solo-backend
+
+`invitation_codes/{hash}` (códigos hasheados con caducidad/usos),
+`audit_log` (toda mutación admin) y `deletion_queue` (borrados de objetos
+pendientes, p. ej. R2 sin credenciales configuradas). Las tres están
+denegadas por completo a clientes; el claim `admin` no da acceso directo por
+reglas.
+
+### Objetos
+
+`event_photos/{eventId}/{timestamp}-{uuid}.{jpg|mp4|webm|mov}`
+
+## Backend
+
+`functions/` contiene las callable `redeemInvitation` y `admin*` (resumen,
+listas paginadas de usuarios/eventos/medios/códigos/auditoría, cuota/plan,
+suspender/reactivar, estado de evento, moderar/borrar medios, crear/revocar
+códigos) y los jobs diarios `retentionCleanup` (borra medios expirados) y
+`quotaReconcile` (recalcula `storage_used` desde medios reales y hace
+backfill de campos de búsqueda), idempotentes y con dry-run por
+`FUNCTIONS_DRY_RUN=true`. Contrato completo, secretos por nombre y orden de
+despliegue en [`docs/backend.md`](docs/backend.md).
+
+## Desarrollo y pruebas
+
+No hay build de producción. Pruebas locales (sin credenciales ni Java):
+
+```bash
+npm test                 # raíz + backend + comprobación estática
+npm --prefix functions test
+python3 -m http.server 4173
 ```
 
-### Colección `events`
-Configuración del evento.
-```json
-{
-  "name": "Boda Ana y Carlos",
-  "slug": "ana-y-carlos", // URL amigable
-  "theme": "wedding", // o 'gym'
-  "owner_uid": "uid-del-user",
-  "created_at": "timestamp"
-}
-```
+Las rutas bonitas `/e/:slug`, `/wall/:slug`, `/poster/:slug` y `/admin` las
+resuelve Vercel en producción; en local se pueden usar `app.html?slug=...`,
+`wall.html?slug=...`, `poster.html?slug=...` y `admin.html`.
 
-### Subcolección `events/{eventId}/photos`
-Metadatos de cada foto.
-```json
-{
-  "url": "https://firebasestorage...",
-  "path": "event_photos/id/foto.jpg", // Para borrado eficiente
-  "uploader": "Tío Manolo",
-  "sizeMB": 1.2, // Para recalcular cuotas
-  "createdAt": "timestamp"
-}
-```
+## Limitaciones conocidas
 
----
-
-## 🔒 Reglas de Seguridad
-
-### Firestore (`firestore.rules`)
-*   **Eventos/Fotos:** Lectura pública (para que el Muro funcione).
-*   **Escritura:** Solo dueños pueden crear eventos. Cualquiera puede crear fotos (invitados).
-*   **Borrado:** Solo usuarios autenticados (Anfitriones) pueden borrar fotos.
-
-### Storage (`storage.rules`)
-*   **Lectura:** Pública.
-*   **Subida:** Pública (si `size < 25MB`).
-*   **Borrado:** Solo usuarios autenticados (`request.auth != null`).
-
----
-
-## 💸 Optimización de Coste y Modo Híbrido (Firebase + R2)
-
-Se han añadido bases para reducir coste en lanzamiento y preparar migración por fases:
-
-1. **Retención de 30 días en metadatos de medios**
-   - En la subida desde [`app.js`](public/js/app.js) ahora se guarda:
-     - `expiresAt` (timestamp)
-     - `retentionDays` (30)
-   - Objetivo: habilitar limpieza automática y limitar crecimiento.
-
-2. **Compatibilidad de URL de medios (legacy + nuevo)**
-   - El frontend ahora prioriza `mediaUrl` y mantiene fallback a `url` en:
-     - [`wall.js`](public/js/wall.js)
-     - [`dashboard.js`](public/js/dashboard.js)
-
-3. **Feature flag de proveedor de medios por evento**
-   - Campo nuevo recomendado en `events`:
-     - `media_provider: "firebase" | "r2"`
-   - Nuevos eventos se crean con `media_provider: "firebase"` por defecto.
-
-4. **Hook opcional para subida firmada a R2**
-   - En [`app.html`](public/app.html) existe configuración runtime:
-     - `window.__EVENTSNAP_R2_SIGN_UPLOAD_ENDPOINT__`
-   - Si no se configura, la app sigue en Firebase Storage.
-   - Si está configurado y el evento usa `media_provider: "r2"`, intenta subir a R2 y hace fallback automático a Firebase en caso de error.
-
-### Ejemplo de endpoint de firmado (contrato esperado)
-
-La app hace `POST` al endpoint de firmado con:
-
-```json
-{
-  "eventId": "abc123",
-  "fileName": "1713700000000_123.jpg",
-  "contentType": "image/jpeg",
-  "mediaType": "image"
-}
-```
-
-Respuesta esperada:
-
-```json
-{
-  "uploadUrl": "https://...signed-url...",
-  "publicUrl": "https://cdn.example.com/event_photos/abc123/1713700000000_123.jpg",
-  "method": "PUT",
-  "headers": {
-    "Content-Type": "image/jpeg"
-  },
-  "path": "event_photos/abc123/1713700000000_123.jpg"
-}
-```
-
-### Recomendación de despliegue por fases
-
-- **Fase 0 (ya preparada):** retención 30 días + límite de historial del wall + compatibilidad `mediaUrl`.
-- **Fase 1:** desplegar endpoint de firmado R2 y activar `media_provider: "r2"` solo en eventos piloto.
-- **Fase 2:** habilitar lifecycle en R2 (auto-delete 30 días) + cleanup de metadatos expirados en Firestore.
-
----
-
-## 🤖 Guía para Futuras IAs / Desarrolladores
-
-Si necesitas extender este proyecto:
-
-1.  **Añadir un nuevo tema:**
-    *   Crea `public/css/theme-NUEVO.css`.
-    *   Añade la opción en el radio button de `dashboard.html`.
-    *   Actualiza `app.js` (`applyTheme`) y `wall.js` para inyectar el nuevo CSS.
-
-2.  **Soporte de Vídeo:**
-    *   El botón ya existe en `app.html` (oculto/desactivado).
-    *   Necesitas actualizar `app.js` para aceptar vídeo, comprimirlo (más complejo, quizás ffmpeg.wasm o solo limitar duración) y subirlo.
-    *   Actualizar `wall.js` para usar etiquetas `<video>` en lugar de `<img>`.
-
-3.  **Despliegue:**
-    *   Asegúrate de que `public/_redirects` está presente para que el routing de Netlify funcione con las URLs limpias (`/e/slug`).
-
----
-*Documentación generada automáticamente por **Antigravity Agent** - 2026*
+- El álbum es de URL no enlazada, no un ACL privado: quien conoce el slug o el
+  ID del evento puede leer sus medios, incluidos los ocultos o pendientes por
+  URL directa. PIN y URLs firmadas siguen pendientes.
+- La cuota se reconcilia en servidor (job diario) pero la subida de invitados
+  aún no se bloquea en tiempo real al superar el límite; el panel avisa al
+  anfitrión y el dueño puede ajustar cuota/suspender desde `/admin`.
+- La retención de 30 días la ejecuta `retentionCleanup` cuando el backend
+  esté desplegado; hasta entonces sigue siendo declarativa.
+- Sin dominio propio no hay canonical/`og:url`/`og:image` absolutos.
+- App Check no está forzado en las callable todavía.

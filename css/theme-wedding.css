@@ -1,123 +1,37 @@
-/* Wedding / Default Theme extracted from _LEGACY/index.html */
-:root {
-    --bg1: #fff1f7;
-    --bg2: #f3f0ff;
-    --bg3: #e9fbff;
-    --card: #ffffffcc;
-    --ink: #0f172a;
-    --muted: #334155;
-    --shadow: 0 18px 55px rgba(2, 6, 23, .12);
-    --r: 24px;
-    --btn: #0f172a;
-    --btn2: #ffffff;
-    --accent1: #ff4d8d;
-    --accent2: #7c3aed;
-    --accent3: #06b6d4;
-}
-
+/* Tema "wedding" — crema/dorado editorial, coherente con el sistema.
+   Se inyecta tras main.css/app-pages.css (event-loader.js). Sin fuentes
+   ni imágenes externas. Corrige el histórico .btn.primary: vale igual
+   que .btn-primary (ambos selectores definidos en main.css y aquí). */
 body.theme-wedding {
-    color: var(--ink);
-    background:
-        radial-gradient(1200px 700px at 10% 0%, var(--bg1), transparent 55%),
-        radial-gradient(1000px 700px at 90% 10%, var(--bg2), transparent 60%),
-        radial-gradient(900px 700px at 50% 100%, var(--bg3), transparent 55%),
-        linear-gradient(180deg, #ffffff, #f8fafc);
-    overflow-x: hidden;
+  --es-bg: #faf6ee; --es-surface: #fffdf8; --es-surface-muted: #f3ecdc;
+  --es-text: #2b2519; --es-muted: #5d5540;
+  --es-primary: #7c5c0e; --es-on-primary: #ffffff; --es-accent: #b8860b;
+  --es-border: #ddd0b8; --es-focus: #8a6408;
+  background:
+    radial-gradient(60rem 34rem at 12% 0%, #f6ecd4, transparent 60%),
+    radial-gradient(52rem 30rem at 88% 12%, #f9f1de, transparent 60%),
+    linear-gradient(180deg, #fdfaf3, #faf6ee);
 }
-
-.theme-wedding .bubbles::before,
-.theme-wedding .bubbles::after {
-    content: "";
-    position: fixed;
-    inset: -80px;
-    pointer-events: none;
-    background:
-        radial-gradient(circle at 10% 20%, rgba(255, 77, 141, .18) 0 10px, transparent 11px),
-        radial-gradient(circle at 30% 70%, rgba(124, 58, 237, .14) 0 12px, transparent 13px),
-        radial-gradient(circle at 78% 28%, rgba(6, 182, 212, .14) 0 14px, transparent 15px),
-        radial-gradient(circle at 86% 72%, rgba(255, 77, 141, .14) 0 9px, transparent 10px),
-        radial-gradient(circle at 52% 40%, rgba(124, 58, 237, .10) 0 18px, transparent 19px);
-    filter: blur(0.2px);
-    opacity: .95;
-    transform: translateZ(0);
-    animation: floaty 14s ease-in-out infinite;
+.theme-wedding .guest-card { border-top: 4px solid var(--es-accent); }
+.theme-wedding .btn-primary, .theme-wedding .btn.primary {
+  background: var(--es-primary); color: var(--es-on-primary); border-radius: 999px;
 }
-
-.theme-wedding .bubbles::after {
-    opacity: .55;
-    animation-duration: 19s;
-    animation-direction: reverse;
+.theme-wedding .spark { color: var(--es-primary); }
+.theme-wedding .bubbles::before, .theme-wedding .bubbles::after {
+  content: ""; position: fixed; inset: -5rem; pointer-events: none; z-index: -1;
+  background:
+    radial-gradient(circle at 10% 20%, rgba(184, 134, 11, .14) 0 9px, transparent 10px),
+    radial-gradient(circle at 82% 16%, rgba(184, 134, 11, .10) 0 12px, transparent 13px),
+    radial-gradient(circle at 68% 78%, rgba(184, 134, 11, .12) 0 8px, transparent 9px),
+    radial-gradient(circle at 24% 84%, rgba(184, 134, 11, .09) 0 14px, transparent 15px);
+  animation: es-floaty 16s ease-in-out infinite;
 }
-
-@keyframes floaty {
-
-    0%,
-    100% {
-        transform: translate3d(0, 0, 0);
-    }
-
-    50% {
-        transform: translate3d(0, -16px, 0);
-    }
-}
-
-.theme-wedding .card {
-    width: 100%;
-    border-radius: var(--r);
-    background: var(--card);
-    backdrop-filter: blur(10px);
-    box-shadow: var(--shadow);
-    border: 1px solid rgba(255, 255, 255, .7);
-    overflow: hidden;
-    position: relative;
-}
-
-.theme-wedding .header {
-    padding: 18px 18px 14px;
-    background: linear-gradient(90deg, rgba(255, 77, 141, .16), rgba(124, 58, 237, .14), rgba(6, 182, 212, .14));
-    border-bottom: 1px solid rgba(255, 255, 255, .75);
-}
-
-.theme-wedding .btn.primary {
-    background: linear-gradient(135deg, rgba(15, 23, 42, 1), rgba(15, 23, 42, .92));
-    color: var(--btn2);
-    box-shadow: 0 16px 30px rgba(2, 6, 23, .22);
-    border-radius: 18px;
-}
-
-.theme-wedding .spark {
-    font-weight: 800;
-    background: linear-gradient(90deg, var(--accent1), var(--accent2), var(--accent3));
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-}
-
-/* WALL SPECIFIC STYLES - WEDDING */
-.theme-wedding .wall-container {
-    /* Transparent so body background (bubbles) shows through */
-    background: transparent;
-}
-
-.theme-wedding .photo-frame {
-    background: #fff;
-    padding: 20px;
-    border-radius: 4px;
-    /* Picture frame style */
-    box-shadow:
-        0 20px 50px rgba(0, 0, 0, 0.3),
-        0 0 0 10px rgba(255, 255, 255, 0.3);
-    /* Glassy border effect */
-}
-
-.theme-wedding .main-image {
-    border-radius: 2px;
-}
-
-.theme-wedding .uploader-badge {
-    background: rgba(255, 255, 255, 0.8);
-    color: var(--ink);
-    backdrop-filter: blur(4px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    font-family: var(--font-main);
+.theme-wedding .bubbles::after { animation-duration: 21s; animation-direction: reverse; opacity: .6; }
+@keyframes es-floaty { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -14px, 0); } }
+/* Wall con tema wedding: marco editorial claro sobre fondo oscuro */
+.theme-wedding .photo-frame { background: #fffdf8; border-radius: 6px; }
+.theme-wedding .uploader-badge { background: rgba(255, 253, 248, .94); color: #2b2519; }
+.theme-wedding .uploader-badge svg { color: #7c5c0e; }
+@media (prefers-reduced-motion: reduce) {
+  .theme-wedding .bubbles::before, .theme-wedding .bubbles::after { animation: none; }
 }

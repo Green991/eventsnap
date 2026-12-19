@@ -1,7 +1,8 @@
 import { db } from './firebase-config.js';
 import { resolveEventFromLocation, injectThemeStyles } from './event-loader.js';
 import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
-import { doc, getDoc, updateDoc, increment, serverTimestamp, addDoc, collection, Timestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { serverTimestamp, addDoc, collection, Timestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { buildMediaFileName, safeMediaUrl, sanitizeEventName, sanitizeUploaderName, setButtonLabel, setStatusMessage } from './security.js';
 
 // Init Storage
 const storage = getStorage();
@@ -36,6 +37,16 @@ const statusDiv = document.getElementById('status');
 const progressContainer = document.getElementById('progressContainer');
 const progressBar = document.getElementById('progressBar');
 const progressText = document.getElementById('progressText');
+const galleryBtn = document.getElementById('galleryBtn');
+const galleryInput = document.getElementById('galleryInput');
+const closedBlock = document.getElementById('closedBlock');
+const closedTitle = document.getElementById('closedTitle');
+const closedMsg = document.getElementById('closedMsg');
+const closedEventMeta = document.getElementById('closedEventMeta');
+const eventMeta = document.getElementById('eventMeta');
+const moderationNotice = document.getElementById('moderationNotice');
+const uploadQueueWrap = document.getElementById('uploadQueueWrap');
+const uploadQueueList = document.getElementById('uploadQueue');
 
 // State
 let currentEventId = null;
@@ -59,22 +70,39 @@ const VIDEO_MAX_WIDTH = 1280;
 const VIDEO_MAX_HEIGHT = 720;
 const VIDEO_BITRATE = 850_000;
 const AUDIO_BITRATE = 96_000;
-let takeBtnDefaultHTML = '<span class="icon">📸</span> Hacer foto';
-let videoBtnDefaultHTML = '<span class="icon">🎥</span> Abrir cámara vídeo';
-let startRecordBtnDefaultHTML = '<span class="icon">🔴</span> Empezar grabación';
-let switchCameraBtnDefaultHTML = '<span class="icon">🔄</span> Cambiar a frontal';
+let takeBtnDefault = ['📸', 'Hacer foto'];
+let videoBtnDefault = ['🎥', 'Abrir cámara vídeo'];
+let startRecordBtnDefault = ['🔴', 'Empezar grabación'];
+let switchCameraBtnDefault = ['🔄', 'Cambiar a frontal'];
 const MEDIA_PROVIDER_FIREBASE = 'firebase';
 const MEDIA_PROVIDER_R2 = 'r2';
 const RETENTION_DAYS = 30;
 const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
-const R2_SIGN_UPLOAD_ENDPOINT = window.__EVENTSNAP_R2_SIGN_UPLOAD_ENDPOINT__ || '';
+const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+const R2_WORKER_BASE_URL = 'https://eventsnapr2.eventsnap-contacto.workers.dev';
+const R2_SIGN_UPLOAD_ENDPOINT = `${R2_WORKER_BASE_URL}/sign-upload`;
+const MAX_PHOTOS_PER_BATCH = 20;
+const MAX_ORIGINAL_PHOTO_BYTES = 30 * 1024 * 1024;
+const ALLOWED_PHOTO_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const GUEST_NAME_STORAGE_KEY = 'eventsnap:guest-name';
+// Cola de subida múltiple (galería): se procesa de una en una.
+const uploadQueue = [];
+let isProcessingQueue = false;
+let queueItemCounter = 0;
 
 // 1. Event Detection & Theming
 async function init() {
-    const resolved = await resolveEventFromLocation();
+    let resolved;
+    try {
+        resolved = await resolveEventFromLocation();
+    } catch (error) {
+        console.error('Error resolving event:', error);
+        showError('Error al cargar el evento.');
+        return;
+    }
 
     if (!resolved?.slug) {
-        showError("Falta el identificador del evento.");
+        showError('Falta el identificador del evento.');
         return;
     }
 
@@ -90,9 +118,24 @@ async function init() {
 
         // Apply Theme
         applyTheme(currentEventData);
-
-        // Show UI
         loadingBlock.classList.add('hidden');
+
+        const eventStatus = normalizeEventStatus(currentEventData?.status);
+        if (eventStatus !== 'active') {
+            showClosedState(eventStatus, currentEventData);
+            return;
+        }
+
+        // La fecha es informativa: un evento que aún no ha empezado NO se bloquea.
+        const dateLabel = formatEventDate(currentEventData?.event_date);
+        if (dateLabel && eventMeta) {
+            eventMeta.textContent = `📅 ${dateLabel}`;
+            eventMeta.classList.remove('hidden');
+        }
+        if (isModerationApproval(currentEventData)) {
+            moderationNotice?.classList.remove('hidden');
+        }
+        preloadGuestName();
         validBlock.classList.remove('hidden');
 
     } catch (error) {
@@ -103,7 +146,7 @@ async function init() {
 
 function applyTheme(eventData) {
     const theme = injectThemeStyles(eventData.theme || 'wedding');
-    const name = eventData.name || 'EventSnap';
+    const name = sanitizeEventName(eventData.name) || 'EventSnap';
 
     // Update Texts
     couplePill.textContent = name;
@@ -114,20 +157,28 @@ function applyTheme(eventData) {
     if (theme === 'gym') {
         // Custom Gym Texts
         mainTitle.textContent = "MOMENTOS ÉPICOS";
-        subtitle.innerHTML = `Captura el <b>ESFUERZO</b>, la <b>GLORIA</b> y la <b>FIESTA</b>.<br>Se guardará en el álbum privado de <b>${name}</b> 💪`;
-        takeBtnDefaultHTML = '<span class="icon">📸</span> FOTO RÁPIDA';
-        videoBtnDefaultHTML = '<span class="icon">🎥</span> ABRIR CÁMARA VÍDEO';
-        startRecordBtnDefaultHTML = '<span class="icon">🔴</span> EMPEZAR GRABACIÓN';
-        switchCameraBtnDefaultHTML = '<span class="icon">🔄</span> CAMBIAR A FRONTAL';
+        const strongName = document.createElement('strong');
+        strongName.textContent = name;
+        subtitle.replaceChildren(
+            document.createTextNode('Captura el esfuerzo, la gloria y la fiesta.'),
+            document.createElement('br'),
+            document.createTextNode('Se guardará en el álbum privado de '),
+            strongName,
+            document.createTextNode(' 💪')
+        );
+        takeBtnDefault = ['📸', 'FOTO RÁPIDA'];
+        videoBtnDefault = ['🎥', 'ABRIR CÁMARA VÍDEO'];
+        startRecordBtnDefault = ['🔴', 'EMPEZAR GRABACIÓN'];
+        switchCameraBtnDefault = ['🔄', 'CAMBIAR A FRONTAL'];
     } else {
         document.body.classList.add('bubbles');
-        takeBtnDefaultHTML = '<span class="icon">📸</span> Hacer foto';
-        videoBtnDefaultHTML = '<span class="icon">🎥</span> Abrir cámara vídeo';
-        startRecordBtnDefaultHTML = '<span class="icon">🔴</span> Empezar grabación';
-        switchCameraBtnDefaultHTML = '<span class="icon">🔄</span> Cambiar a frontal';
+        takeBtnDefault = ['📸', 'Hacer foto'];
+        videoBtnDefault = ['🎥', 'Abrir cámara vídeo'];
+        startRecordBtnDefault = ['🔴', 'Empezar grabación'];
+        switchCameraBtnDefault = ['🔄', 'Cambiar a frontal'];
     }
 
-    takeBtn.innerHTML = takeBtnDefaultHTML;
+    setButtonLabel(takeBtn, ...takeBtnDefault);
     setVideoActionButtons('idle');
 }
 
@@ -135,6 +186,219 @@ function showError(msg) {
     loadingBlock.classList.add('hidden');
     invalidBlock.classList.remove('hidden');
     if (invalidMsg) invalidMsg.textContent = msg;
+}
+
+// --- Contrato de datos Fase 1 (events) ---
+function normalizeEventStatus(raw) {
+    return raw === 'closed' || raw === 'archived' ? raw : 'active';
+}
+function isModerationApproval(eventData) {
+    return eventData?.moderation_mode === 'approval';
+}
+function initialMediaStatus() {
+    return isModerationApproval(currentEventData) ? 'pending' : 'visible';
+}
+function formatEventDate(raw) {
+    if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return '';
+    const [y, m, d] = raw.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return '';
+    return new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+function showClosedState(eventStatus, eventData) {
+    validBlock.classList.add('hidden');
+    if (closedTitle) closedTitle.textContent = eventStatus === 'archived'
+        ? 'Este evento ha terminado' : 'Este evento ya no acepta fotos';
+    if (closedMsg) closedMsg.textContent = eventStatus === 'archived'
+        ? 'El evento terminó y su álbum ya no está disponible. ¡Gracias por haber formado parte!'
+        : 'El anfitrión ha cerrado la subida de fotos. Tus fotos ya enviadas quedan en su álbum. ¡Gracias por participar!';
+    const dateLabel = formatEventDate(eventData?.event_date);
+    if (closedEventMeta) closedEventMeta.textContent = dateLabel ? `📅 ${dateLabel}` : '';
+    closedBlock?.classList.remove('hidden');
+}
+
+// --- Nombre del invitado recordado en el dispositivo (solo el nombre) ---
+function preloadGuestName() {
+    try {
+        const saved = window.localStorage.getItem(GUEST_NAME_STORAGE_KEY);
+        if (saved && uploaderNameInput && !uploaderNameInput.value) {
+            uploaderNameInput.value = saved.slice(0, 60);
+        }
+    } catch { /* almacenamiento no disponible: se sigue sin recordar */ }
+}
+function rememberGuestName() {
+    try {
+        const name = String(uploaderNameInput?.value || '').trim().slice(0, 60);
+        if (name) window.localStorage.setItem(GUEST_NAME_STORAGE_KEY, name);
+        else window.localStorage.removeItem(GUEST_NAME_STORAGE_KEY);
+    } catch { /* sin almacenamiento: no bloquea la subida */ }
+}
+
+// --- Subida múltiple desde la galería ---
+galleryBtn?.addEventListener('click', () => galleryInput?.click());
+galleryInput?.addEventListener('change', (e) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (!files.length || !currentEventId) return;
+    if (normalizeEventStatus(currentEventData?.status) !== 'active') {
+        setStatusMessage(statusDiv, 'Este evento ya no acepta fotos.', 'warning');
+        return;
+    }
+    let accepted = files;
+    if (files.length > MAX_PHOTOS_PER_BATCH) {
+        accepted = files.slice(0, MAX_PHOTOS_PER_BATCH);
+        setStatusMessage(statusDiv, `Puedes subir hasta ${MAX_PHOTOS_PER_BATCH} fotos de una vez. Hemos cogido las ${MAX_PHOTOS_PER_BATCH} primeras; el resto puedes subirlas en otra tanda.`, 'warning');
+    }
+    for (const file of accepted) {
+        uploadQueue.push({ id: ++queueItemCounter, file, name: file.name || 'Foto', state: 'waiting', progress: 0, error: '' });
+    }
+    renderUploadQueue();
+    void processUploadQueue();
+});
+
+function queueStateLabel(item) {
+    if (item.state === 'waiting') return 'Esperando…';
+    if (item.state === 'uploading') return `Subiendo… ${Math.round(item.progress)}%`;
+    if (item.state === 'done') return isModerationApproval(currentEventData)
+        ? '✅ Enviada, pendiente de revisión del anfitrión' : '✅ Hecha';
+    return `⚠️ ${item.error || 'No se pudo subir.'}`;
+}
+
+function renderUploadQueue() {
+    if (!uploadQueueList || !uploadQueueWrap) return;
+    uploadQueueWrap.classList.toggle('hidden', uploadQueue.length === 0);
+    const rows = uploadQueue.map((item) => {
+        const li = document.createElement('li');
+        li.className = 'upload-item';
+        li.dataset.state = item.state;
+        const name = document.createElement('span');
+        name.className = 'upload-item-name';
+        name.textContent = item.name;
+        name.title = item.name;
+        const state = document.createElement('span');
+        state.className = 'upload-item-state';
+        state.setAttribute('role', 'status');
+        state.textContent = queueStateLabel(item);
+        li.append(name, state);
+        if (item.state === 'uploading' || item.state === 'waiting') {
+            const bar = document.createElement('div');
+            bar.className = 'upload-item-bar';
+            bar.setAttribute('role', 'progressbar');
+            bar.setAttribute('aria-label', `Progreso de ${item.name}`);
+            bar.setAttribute('aria-valuemin', '0');
+            bar.setAttribute('aria-valuemax', '100');
+            bar.setAttribute('aria-valuenow', String(Math.round(item.progress)));
+            const fill = document.createElement('div');
+            fill.style.width = `${Math.min(100, Math.max(0, item.progress))}%`;
+            bar.appendChild(fill);
+            li.appendChild(bar);
+        }
+        if (item.state === 'error') {
+            const retry = document.createElement('button');
+            retry.type = 'button';
+            retry.className = 'upload-retry';
+            retry.textContent = 'Reintentar';
+            retry.setAttribute('aria-label', `Reintentar la subida de ${item.name}`);
+            retry.addEventListener('click', () => {
+                item.state = 'waiting'; item.progress = 0; item.error = '';
+                renderUploadQueue();
+                void processUploadQueue();
+            });
+            li.appendChild(retry);
+        }
+        return li;
+    });
+    uploadQueueList.replaceChildren(...rows);
+}
+
+async function processUploadQueue() {
+    if (isProcessingQueue) return;
+    isProcessingQueue = true;
+    rememberGuestName();
+    try {
+        for (;;) {
+            const item = uploadQueue.find((entry) => entry.state === 'waiting');
+            if (!item) break;
+            item.state = 'uploading'; item.progress = 0;
+            renderUploadQueue();
+            try {
+                await uploadGalleryPhoto(item);
+                item.state = 'done'; item.progress = 100;
+            } catch (error) {
+                console.error('Gallery upload error:', error);
+                item.state = 'error';
+                item.error = extractUploadErrorMessage(error);
+            }
+            renderUploadQueue();
+        }
+        const done = uploadQueue.filter((i) => i.state === 'done').length;
+        const failed = uploadQueue.filter((i) => i.state === 'error').length;
+        if (done && !failed) {
+            setStatusMessage(statusDiv, isModerationApproval(currentEventData)
+                ? '¡Fotos enviadas! 🎉 El anfitrión las revisará antes de proyectarlas.'
+                : '¡Fotos subidas con éxito! 🎉', 'success');
+        } else if (done && failed) {
+            setStatusMessage(statusDiv, `Se han subido ${done} foto(s). ${failed} no se pudo/pudieron subir: puedes reintentarla(s) sin repetir las demás.`, 'warning');
+        } else if (failed) {
+            setStatusMessage(statusDiv, 'No se pudo subir ninguna foto. Revisa el aviso de cada una y reintenta.', 'error');
+        }
+    } finally {
+        isProcessingQueue = false;
+    }
+}
+
+async function uploadGalleryPhoto(item) {
+    const file = item.file;
+    const mime = String(file.type || '').toLowerCase().split(';')[0].trim();
+    if (!ALLOWED_PHOTO_MIME_TYPES.includes(mime)) {
+        throw new Error('Ese formato no se puede subir. Elige una foto JPG, PNG o WebP (las fotos HEIC del iPhone no valen: haz una captura o cambia el formato en Ajustes).');
+    }
+    if (!file.size) throw new Error('Esa foto parece vacía o dañada. Elige otra.');
+    if (file.size > MAX_ORIGINAL_PHOTO_BYTES) {
+        throw new Error('Esa foto es demasiado grande. Elige una versión más ligera.');
+    }
+    let compressedBlob;
+    try {
+        compressedBlob = await compressImage(file);
+    } catch {
+        throw new Error('No pudimos leer esa foto. Puede estar dañada o en un formato no compatible; elige otra.');
+    }
+    if (!compressedBlob?.size || compressedBlob.size > MAX_UPLOAD_BYTES) {
+        throw new Error('La foto sigue siendo demasiado grande tras comprimirla. Elige una más ligera.');
+    }
+    const imageFile = new File([compressedBlob], normalizeFileName(file.name, 'jpg'), {
+        type: 'image/jpeg', lastModified: Date.now()
+    });
+    const uploadResult = await uploadMediaFile({
+        selectedFile: imageFile, mediaType: 'photo', eventId: currentEventId,
+        onProgress: (progress) => { item.progress = progress; renderUploadQueue(); }
+    });
+    await createMediaDocument({
+        uploadResult, mediaType: 'photo', mimeType: 'image/jpeg',
+        fileSizeBytes: imageFile.size, durationSec: null, hasAudio: null
+    });
+}
+
+async function createMediaDocument({ uploadResult, mediaType, mimeType, fileSizeBytes, durationSec, hasAudio }) {
+    const mediaDoc = {
+        url: uploadResult.downloadURL,
+        mediaUrl: uploadResult.downloadURL,
+        uploader: sanitizeUploaderName(uploaderNameInput.value),
+        createdAt: serverTimestamp(),
+        expiresAt: buildRetentionExpiryTimestamp(),
+        retentionDays: RETENTION_DAYS,
+        type: mediaType,
+        durationSec: durationSec ?? null,
+        mimeType,
+        sizeMB: fileSizeBytes / (1024 * 1024),
+        path: uploadResult.storagePath,
+        mediaProvider: uploadResult.provider,
+        // Contrato Fase 1: las reglas lo exigirán.
+        status: initialMediaStatus(),
+        featured: false
+    };
+    if (mediaType === 'video') mediaDoc.hasAudio = Boolean(hasAudio);
+    await addDoc(collection(db, 'events', currentEventId, 'photos'), mediaDoc);
 }
 
 // 2. Camera Logic
@@ -157,7 +421,7 @@ startRecordBtn?.addEventListener('click', async () => {
 
 switchCameraBtn?.addEventListener('click', async () => {
     if (isRecording) {
-        statusDiv.innerHTML = '<span style="color:#92400e; font-weight:600;">No puedes cambiar de cámara mientras grabas. Detén la grabación primero.</span>';
+        setStatusMessage(statusDiv, 'No puedes cambiar de cámara mientras grabas. Detén la grabación primero.', 'warning');
         return;
     }
 
@@ -167,7 +431,12 @@ switchCameraBtn?.addEventListener('click', async () => {
 
 cameraInput.addEventListener('change', async (e) => {
     const file = e.target.files[0];
+    e.target.value = '';
     if (!file) return;
+    if (!ALLOWED_PHOTO_MIME_TYPES.includes(String(file.type || '').toLowerCase().split(';')[0].trim())) {
+        setStatusMessage(statusDiv, 'Ese formato no se puede subir. Haz la foto de nuevo o elige una JPG, PNG o WebP.', 'error');
+        return;
+    }
 
     // Show loading or processing state if needed
     takeBtn.textContent = "Procesando...";
@@ -186,7 +455,7 @@ cameraInput.addEventListener('change', async (e) => {
 
         selectedMedia = {
             file: imageFile,
-            type: 'image',
+            type: 'photo',
             durationSec: null,
             mimeType: imageFile.type,
             hasAudio: null
@@ -201,9 +470,9 @@ cameraInput.addEventListener('change', async (e) => {
 
     } catch (error) {
         console.error("Compression failed:", error);
-        alert("Error al procesar la imagen. Intenta de nuevo.");
+        setStatusMessage(statusDiv, 'No pudimos leer esa foto. Hazla de nuevo, por favor.', 'error');
     } finally {
-        takeBtn.innerHTML = takeBtnDefaultHTML;
+        setButtonLabel(takeBtn, ...takeBtnDefault);
         takeBtn.disabled = false;
         if (!isRecording && videoBtn) videoBtn.disabled = false;
     }
@@ -211,7 +480,7 @@ cameraInput.addEventListener('change', async (e) => {
 
 async function openVideoCameraPreview(options = {}) {
     if (!isVideoRecordingSupported()) {
-        statusDiv.innerHTML = '<span style="color:#ef4444; font-weight:600;">Tu navegador no soporta grabación de vídeo. Usa un móvil con Chrome o Safari actualizado.</span>';
+        setStatusMessage(statusDiv, 'Tu navegador no soporta grabación de vídeo. Usa un móvil con Chrome o Safari actualizado.', 'error');
         return;
     }
 
@@ -246,7 +515,7 @@ async function openVideoCameraPreview(options = {}) {
         updateSwitchCameraButtonText();
 
         if (streamResult.usedFallbackWithoutAudio) {
-            statusDiv.innerHTML = '<span style="color:#92400e; font-weight:600;">No se pudo activar el micrófono. Se grabará vídeo sin audio.</span>';
+            setStatusMessage(statusDiv, 'No se pudo activar el micrófono. Se grabará vídeo sin audio.', 'warning');
         }
 
         const mimeType = getSupportedVideoMimeType();
@@ -269,7 +538,7 @@ async function openVideoCameraPreview(options = {}) {
 
         mediaRecorder.onerror = (event) => {
             console.error('MediaRecorder error:', event.error);
-            statusDiv.innerHTML = '<span style="color:#ef4444; font-weight:600;">No se pudo grabar el vídeo. Intenta de nuevo.</span>';
+            setStatusMessage(statusDiv, 'No se pudo grabar el vídeo. Intenta de nuevo.', 'error');
             cleanupRecorderState();
             setRecordingUI(false);
         };
@@ -292,13 +561,13 @@ async function openVideoCameraPreview(options = {}) {
                 }
 
                 if (sizeMB > MAX_VIDEO_SIZE_MB) {
-                    statusDiv.innerHTML = `<span style="color:#ef4444; font-weight:600;">El vídeo pesa ${sizeMB.toFixed(1)} MB. Máximo permitido: ${MAX_VIDEO_SIZE_MB} MB. Reintenta con menos movimiento o mejor luz.</span>`;
+                    setStatusMessage(statusDiv, `El vídeo pesa ${sizeMB.toFixed(1)} MB. Máximo permitido: ${MAX_VIDEO_SIZE_MB} MB. Reintenta con menos movimiento o mejor luz.`, 'error');
                     resetUI();
                     return;
                 }
 
                 const ext = extensionFromMimeType(recordedBlob.type || 'video/webm', 'webm');
-                const fileName = `video_${Date.now()}.${ext}`;
+                const fileName = buildMediaFileName(ext);
                 const videoFile = new File([recordedBlob], fileName, {
                     type: recordedBlob.type || 'video/webm',
                     lastModified: Date.now()
@@ -315,12 +584,10 @@ async function openVideoCameraPreview(options = {}) {
                 setVideoPreview(videoFile);
                 sendBtn.classList.remove('hidden');
                 postCaptureActions?.classList.remove('hidden');
-                statusDiv.innerHTML = currentRecordingHasAudio
-                    ? `<span style="color:#0f766e; font-weight:600;">Vídeo con audio listo (${safeDuration.toFixed(1)}s). Puedes enviarlo.</span>`
-                    : `<span style="color:#0f766e; font-weight:600;">Vídeo sin audio listo (${safeDuration.toFixed(1)}s). Puedes enviarlo.</span>`;
+                setStatusMessage(statusDiv, `Vídeo ${currentRecordingHasAudio ? 'con' : 'sin'} audio listo (${safeDuration.toFixed(1)}s). Puedes enviarlo.`, 'success');
             } catch (error) {
                 console.error('Video processing error:', error);
-                statusDiv.innerHTML = '<span style="color:#ef4444; font-weight:600;">No se pudo procesar el vídeo. Intenta de nuevo.</span>';
+                setStatusMessage(statusDiv, 'No se pudo procesar el vídeo. Intenta de nuevo.', 'error');
                 resetUI();
             } finally {
                 cleanupRecorderState();
@@ -344,7 +611,7 @@ async function openVideoCameraPreview(options = {}) {
         const tryStartLivePreview = () => {
             return previewVideo.play().catch((previewError) => {
                 console.warn('Live preview play() failed while recording:', previewError);
-                statusDiv.innerHTML = '<span style="color:#92400e; font-weight:600;">Se está grabando, pero tu móvil bloqueó la vista previa en directo.</span>';
+                setStatusMessage(statusDiv, 'Se está grabando, pero tu móvil bloqueó la vista previa en directo.', 'warning');
             });
         };
 
@@ -361,16 +628,12 @@ async function openVideoCameraPreview(options = {}) {
         setVideoActionButtons('ready');
         takeBtn.disabled = false;
         if (!streamResult.usedFallbackWithoutAudio) {
-            statusDiv.innerHTML = currentRecordingHasAudio
-                ? `<span style="font-weight:600;">${switching ? 'Cámara cambiada' : 'Cámara lista'} (${currentFacingMode === 'environment' ? 'trasera' : 'frontal'}). Pulsa "Empezar grabación" (con audio).</span>`
-                : `<span style="font-weight:600;">${switching ? 'Cámara cambiada' : 'Cámara lista'} (${currentFacingMode === 'environment' ? 'trasera' : 'frontal'}). Pulsa "Empezar grabación".</span>`;
+            setStatusMessage(statusDiv, `${switching ? 'Cámara cambiada' : 'Cámara lista'} (${currentFacingMode === 'environment' ? 'trasera' : 'frontal'}). Pulsa "Empezar grabación"${currentRecordingHasAudio ? ' (con audio)' : ''}.`);
         }
     } catch (error) {
         console.error('openVideoCameraPreview error:', error);
         const denied = error?.name === 'NotAllowedError' || error?.name === 'PermissionDeniedError';
-        statusDiv.innerHTML = denied
-            ? '<span style="color:#ef4444; font-weight:600;">Permisos de cámara/micrófono denegados. Actívalos en tu navegador para grabar con audio.</span>'
-            : '<span style="color:#ef4444; font-weight:600;">No se pudo iniciar la cámara para vídeo. Intenta de nuevo.</span>';
+        setStatusMessage(statusDiv, denied ? 'Permisos de cámara/micrófono denegados. Actívalos en tu navegador para grabar con audio.' : 'No se pudo iniciar la cámara para vídeo. Intenta de nuevo.', 'error');
         cleanupRecorderState();
         takeBtn.disabled = false;
         setVideoActionButtons('idle');
@@ -379,7 +642,7 @@ async function openVideoCameraPreview(options = {}) {
 
 async function startVideoRecording() {
     if (!isVideoPreviewReady || !mediaRecorder || !recorderStream) {
-        statusDiv.innerHTML = '<span style="color:#92400e; font-weight:600;">Primero pulsa "Abrir cámara vídeo".</span>';
+        setStatusMessage(statusDiv, 'Primero pulsa "Abrir cámara vídeo".', 'warning');
         return;
     }
 
@@ -390,9 +653,7 @@ async function startVideoRecording() {
     mediaRecorder.start();
     isRecording = true;
     setRecordingUI(true);
-    statusDiv.innerHTML = currentRecordingHasAudio
-        ? '<span style="font-weight:600;">Grabando vídeo con audio... máximo 6 segundos.</span>'
-        : '<span style="font-weight:600;">Grabando vídeo sin audio... máximo 6 segundos.</span>';
+    setStatusMessage(statusDiv, `Grabando vídeo ${currentRecordingHasAudio ? 'con' : 'sin'} audio... máximo 6 segundos.`);
 
     recordingStopTimeout = setTimeout(() => {
         stopVideoRecording();
@@ -424,7 +685,7 @@ function setRecordingUI(recording) {
         if (videoBtn) videoBtn.disabled = true;
         if (startRecordBtn) {
             startRecordBtn.disabled = false;
-            startRecordBtn.innerHTML = '<span class="icon">⏹️</span> Detener grabación';
+            setButtonLabel(startRecordBtn, '⏹️', 'Detener grabación');
         }
         if (switchCameraBtn) {
             switchCameraBtn.disabled = true;
@@ -440,26 +701,26 @@ function setVideoActionButtons(mode) {
     if (videoBtn) {
         if (mode === 'opening') {
             videoBtn.disabled = true;
-            videoBtn.innerHTML = '<span class="icon">⏳</span> Abriendo cámara...';
+            setButtonLabel(videoBtn, '⏳', 'Abriendo cámara...');
         } else if (mode === 'ready') {
             videoBtn.disabled = false;
-            videoBtn.innerHTML = '<span class="icon">🎥</span> Reabrir cámara';
+            setButtonLabel(videoBtn, '🎥', 'Reabrir cámara');
         } else {
             videoBtn.disabled = false;
-            videoBtn.innerHTML = videoBtnDefaultHTML;
+            setButtonLabel(videoBtn, ...videoBtnDefault);
         }
     }
 
     if (startRecordBtn) {
         if (mode === 'ready') {
             startRecordBtn.disabled = false;
-            startRecordBtn.innerHTML = startRecordBtnDefaultHTML;
+            setButtonLabel(startRecordBtn, ...startRecordBtnDefault);
         } else if (mode === 'recording') {
             startRecordBtn.disabled = false;
-            startRecordBtn.innerHTML = '<span class="icon">⏹️</span> Detener grabación';
+            setButtonLabel(startRecordBtn, '⏹️', 'Detener grabación');
         } else {
             startRecordBtn.disabled = true;
-            startRecordBtn.innerHTML = startRecordBtnDefaultHTML;
+            setButtonLabel(startRecordBtn, ...startRecordBtnDefault);
         }
     }
 
@@ -477,10 +738,8 @@ function updateSwitchCameraButtonText() {
     if (!switchCameraBtn) return;
 
     const target = currentFacingMode === 'environment' ? 'frontal' : 'trasera';
-    const base = (switchCameraBtnDefaultHTML || '').toUpperCase().includes('CAMBIAR')
-        ? `<span class="icon">🔄</span> CAMBIAR A ${target.toUpperCase()}`
-        : `<span class="icon">🔄</span> Cambiar a ${target}`;
-    switchCameraBtn.innerHTML = base;
+    const uppercase = (switchCameraBtnDefault?.[1] || '').toUpperCase().includes('CAMBIAR');
+    setButtonLabel(switchCameraBtn, '🔄', uppercase ? `CAMBIAR A ${target.toUpperCase()}` : `Cambiar a ${target}`);
 }
 
 // Compression Utility
@@ -521,7 +780,8 @@ function compressImage(file) {
 
                 // Export
                 canvas.toBlob((blob) => {
-                    resolve(blob);
+                    if (blob) resolve(blob);
+                    else reject(new Error('Compression produced no image.'));
                 }, 'image/jpeg', quality);
             };
             img.onerror = (err) => reject(err);
@@ -560,14 +820,18 @@ async function uploadMediaFile({ selectedFile, mediaType, eventId, onProgress })
 }
 
 async function uploadToFirebaseStorage({ selectedFile, mediaType, eventId, onProgress }) {
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000);
-    const ext = inferFileExtension(selectedFile, mediaType);
-    const fileName = `${timestamp}_${random}.${ext}`;
+    const contentType = normalizedMimeType(selectedFile, mediaType);
+    if (!contentType) throw new Error('Formato de archivo no permitido.');
+    const ext = extensionFromMimeType(contentType, mediaType === 'video' ? 'webm' : 'jpg');
+    const fileName = buildMediaFileName(ext);
     const storagePath = `event_photos/${eventId}/${fileName}`;
 
     const storageRef = ref(storage, storagePath);
-    const uploadTask = uploadBytesResumable(storageRef, selectedFile);
+    const uploadTask = uploadBytesResumable(storageRef, selectedFile, {
+        contentType,
+        cacheControl: 'private, max-age=0, no-store',
+        contentDisposition: 'inline'
+    });
 
     await new Promise((resolve, reject) => {
         uploadTask.on('state_changed',
@@ -582,7 +846,8 @@ async function uploadToFirebaseStorage({ selectedFile, mediaType, eventId, onPro
         );
     });
 
-    const downloadURL = await getDownloadURL(storageRef);
+    const downloadURL = safeMediaUrl(await getDownloadURL(storageRef));
+    if (!downloadURL) throw new Error('La URL del archivo subido no es válida.');
     return {
         provider: MEDIA_PROVIDER_FIREBASE,
         storagePath,
@@ -591,65 +856,64 @@ async function uploadToFirebaseStorage({ selectedFile, mediaType, eventId, onPro
 }
 
 async function uploadToR2Storage({ selectedFile, mediaType, eventId, onProgress }) {
-    const endpoint = String(R2_SIGN_UPLOAD_ENDPOINT || '').trim();
-    if (!endpoint) {
-        throw new Error('Falta configurar __EVENTSNAP_R2_SIGN_UPLOAD_ENDPOINT__ para subidas a R2.');
+    const contentType = normalizedMimeType(selectedFile, mediaType);
+    if (!contentType) throw new Error('Formato de archivo no permitido.');
+    if (!selectedFile.size || selectedFile.size > MAX_UPLOAD_BYTES) {
+        throw new Error('El archivo supera el tamaño máximo permitido.');
     }
-
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 1000);
-    const ext = inferFileExtension(selectedFile, mediaType);
-    const fileName = `${timestamp}_${random}.${ext}`;
 
     if (typeof onProgress === 'function') onProgress(15);
 
-    const signResponse = await fetch(endpoint, {
+    const signResponse = await fetch(R2_SIGN_UPLOAD_ENDPOINT, {
         method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
             eventId,
-            fileName,
-            contentType: selectedFile.type || 'application/octet-stream',
-            mediaType
+            contentType,
+            mediaType,
+            sizeBytes: selectedFile.size
         })
     });
 
     if (!signResponse.ok) {
-        const errorText = await safeReadResponseText(signResponse);
-        throw new Error(`No se pudo obtener URL firmada de R2 (${signResponse.status}). ${errorText}`);
+        throw new Error('No se pudo preparar la subida. Inténtalo de nuevo.');
     }
 
     const signed = await signResponse.json();
-    if (!signed?.uploadUrl || !signed?.publicUrl) {
-        throw new Error('Respuesta de firmado R2 inválida.');
+    const expectedPathPattern = new RegExp(`^event_photos/${eventId}/[0-9]{13}-[0-9a-f-]{36}\\.(jpg|mp4|webm|mov)$`);
+    const downloadURL = safeMediaUrl(signed?.publicUrl);
+    let uploadUrl;
+    try {
+        uploadUrl = new URL(signed?.uploadUrl);
+    } catch {
+        uploadUrl = null;
     }
-
-    const uploadHeaders = { ...(signed.headers || {}) };
-    if (!uploadHeaders['Content-Type'] && !uploadHeaders['content-type']) {
-        uploadHeaders['Content-Type'] = selectedFile.type || 'application/octet-stream';
+    if (!downloadURL || !uploadUrl || uploadUrl.protocol !== 'https:'
+        || uploadUrl.origin !== R2_WORKER_BASE_URL
+        || uploadUrl.pathname !== '/upload'
+        || signed.method !== 'PUT'
+        || !expectedPathPattern.test(signed.path || '')) {
+        throw new Error('La respuesta de subida no es válida.');
     }
 
     if (typeof onProgress === 'function') onProgress(45);
 
-    const uploadResponse = await fetch(signed.uploadUrl, {
-        method: signed.method || 'PUT',
-        headers: uploadHeaders,
+    const uploadResponse = await fetch(uploadUrl.toString(), {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
         body: selectedFile
     });
 
     if (!uploadResponse.ok) {
-        const errorText = await safeReadResponseText(uploadResponse);
-        throw new Error(`Falló la subida a R2 (${uploadResponse.status}). ${errorText}`);
+        throw new Error('No se pudo subir el archivo. Revisa tu conexión e inténtalo de nuevo.');
     }
 
     if (typeof onProgress === 'function') onProgress(100);
 
     return {
         provider: MEDIA_PROVIDER_R2,
-        storagePath: signed.path || `event_photos/${eventId}/${fileName}`,
-        downloadURL: signed.publicUrl
+        storagePath: signed.path,
+        downloadURL
     };
 }
 
@@ -664,6 +928,7 @@ sendBtn.addEventListener('click', async () => {
     progressBar.style.width = '0%';
     if (progressText) progressText.textContent = 'Subiendo... 0%';
     const isVideo = selectedMedia.type === 'video';
+    rememberGuestName();
     statusDiv.textContent = isVideo ? 'Subiendo tu vídeo...' : 'Subiendo tu foto...';
 
     try {
@@ -672,25 +937,14 @@ sendBtn.addEventListener('click', async () => {
         if (selectedMedia.type === 'video' && (selectedMedia.durationSec ?? 0) > MAX_VIDEO_DURATION_SEC) {
             throw new Error('La duración del vídeo supera el máximo permitido.');
         }
-        const ownerUid = currentEventData.owner_uid;
-
-        // Check Owner Quota
-        const ownerRef = doc(db, "users", ownerUid);
-        const ownerSnap = await getDoc(ownerRef);
-
-        if (!ownerSnap.exists()) {
-            throw new Error("Propietario del evento no encontrado.");
+        if (!selectedFile.size || selectedFile.size > MAX_UPLOAD_BYTES) {
+            throw new Error('El archivo supera el tamaño máximo permitido.');
         }
+        const mimeType = normalizedMimeType(selectedFile, selectedMedia.type);
+        if (!mimeType) throw new Error('Formato de archivo no permitido.');
 
-        const ownerData = ownerSnap.data();
-        const currentUsage = ownerData.storage_used || 0;
-        const limit = ownerData.plan_storage_limit || 200;
-
-        if (currentUsage + fileSizeMB > limit) {
-            alert("El álbum está lleno. Contacta con el anfitrión.");
-            resetUI();
-            return;
-        }
+        // Quota is deliberately not read or updated by guests. A client-side
+        // counter is forgeable; it must be reconciled/enforced by a backend.
 
         const uploadResult = await uploadMediaFile({
             selectedFile,
@@ -702,35 +956,17 @@ sendBtn.addEventListener('click', async () => {
             }
         });
 
-        // Increment Storage Usage
-        await updateDoc(ownerRef, {
-            storage_used: increment(fileSizeMB)
+        void fileSizeMB;
+        await createMediaDocument({
+            uploadResult, mediaType: selectedMedia.type, mimeType,
+            fileSizeBytes: selectedFile.size,
+            durationSec: selectedMedia.durationSec ?? null,
+            hasAudio: selectedMedia.hasAudio
         });
 
-        const mediaDoc = {
-            url: uploadResult.downloadURL,
-            mediaUrl: uploadResult.downloadURL,
-            uploader: uploaderNameInput.value || "Anónimo",
-            createdAt: serverTimestamp(),
-            expiresAt: buildRetentionExpiryTimestamp(),
-            retentionDays: RETENTION_DAYS,
-            type: selectedMedia.type,
-            durationSec: selectedMedia.durationSec ?? null,
-            mimeType: selectedFile.type || selectedMedia.mimeType || null,
-            sizeMB: fileSizeMB, // Guardamos el peso para poder restaurar cuota al borrar
-            path: uploadResult.storagePath, // Good for referencing later if needed
-            mediaProvider: uploadResult.provider
-        };
-
-        if (selectedMedia.type === 'video') {
-            mediaDoc.hasAudio = Boolean(selectedMedia.hasAudio);
-        }
-
-        await addDoc(collection(db, "events", currentEventId, "photos"), mediaDoc);
-
-        statusDiv.innerHTML = isVideo
-            ? '<span style="color:green; font-weight:bold;">¡Vídeo subido con éxito! 🎉</span>'
-            : '<span style="color:green; font-weight:bold;">¡Foto subida con éxito! 🎉</span>';
+        setStatusMessage(statusDiv, isModerationApproval(currentEventData)
+            ? '¡Enviado! 🎉 El anfitrión lo revisará antes de proyectarlo.'
+            : (isVideo ? '¡Vídeo subido con éxito! 🎉' : '¡Foto subida con éxito! 🎉'), 'success');
         if (progressText) progressText.textContent = 'Subida completada ✅';
 
         // Reset after success
@@ -743,7 +979,7 @@ sendBtn.addEventListener('click', async () => {
     } catch (error) {
         console.error("Upload error:", error);
         const userMessage = extractUploadErrorMessage(error);
-        statusDiv.innerHTML = `<span style="color:#ef4444; font-weight:600;">${userMessage}</span>`;
+        setStatusMessage(statusDiv, userMessage, 'error');
         if (progressText) progressText.textContent = 'Error de subida. Reintenta.';
         sendBtn.disabled = false;
         retakeBtn && (retakeBtn.disabled = false);
@@ -899,7 +1135,7 @@ async function getRecorderStreamWithAudioFallback(videoConstraints) {
             audio: false
         });
 
-        statusDiv.innerHTML = `<span style="color:#92400e; font-weight:600;">La cámara ${desiredFacing === 'environment' ? 'trasera' : 'frontal'} no está disponible. Se usó la ${fallbackFacing === 'environment' ? 'trasera' : 'frontal'}.</span>`;
+        setStatusMessage(statusDiv, `La cámara ${desiredFacing === 'environment' ? 'trasera' : 'frontal'} no está disponible. Se usó la ${fallbackFacing === 'environment' ? 'trasera' : 'frontal'}.`, 'warning');
 
         return {
             stream: streamFallback,
@@ -974,60 +1210,51 @@ function normalizeFileName(originalName, forcedExt) {
     return `${safeName || 'captura'}.${forcedExt}`;
 }
 
-function extensionFromMimeType(mimeType, fallback = 'bin') {
-    const map = {
+function extensionFromMimeType(mimeType, fallbackExt = 'jpg') {
+    const mime = String(mimeType || '').toLowerCase().split(';')[0].trim();
+    const byMime = {
         'image/jpeg': 'jpg',
-        'image/jpg': 'jpg',
         'image/png': 'png',
+        'image/webp': 'webp',
         'video/mp4': 'mp4',
-        'video/webm': 'webm',
-        'video/quicktime': 'mov'
+        'video/quicktime': 'mov',
+        'video/webm': 'webm'
     };
-    return map[mimeType?.toLowerCase()] || fallback;
+    return byMime[mime] || fallbackExt;
 }
 
-async function safeReadResponseText(response) {
-    try {
-        const text = await response.text();
-        if (!text) return '';
-        const compact = text.replace(/\s+/g, ' ').trim();
-        return compact.length > 240 ? `${compact.slice(0, 240)}...` : compact;
-    } catch {
-        return '';
-    }
+function normalizedMimeType(file, mediaType) {
+    const mime = String(file?.type || '').toLowerCase().split(';')[0].trim();
+    if (mediaType === 'photo') return 'image/jpeg';
+    return ['video/mp4', 'video/quicktime', 'video/webm'].includes(mime) ? mime : '';
 }
 
 function extractUploadErrorMessage(error) {
-    const msg = String(error?.message || '').trim();
-    if (!msg) {
-        return 'No se pudo subir el archivo. Revisa conexión y vuelve a intentar.';
+    const msg = String(error?.message || '');
+    const code = String(error?.code || '');
+    // Mensajes ya redactados para invitados (sin detalle técnico).
+    if (/^(La duración|El archivo supera|Ese formato|Esa foto|La foto sigue|No pudimos leer|Formato de archivo)/.test(msg)) return msg;
+    if (msg === 'No se pudo preparar la subida. Inténtalo de nuevo.'
+        || msg === 'La respuesta de subida no es válida.'
+        || msg === 'La URL del archivo subido no es válida.') {
+        return 'Algo ha fallado al preparar la subida. Espera unos segundos y reinténtalo; si sigue pasando, avisa al anfitrión.';
     }
-
-    if (msg.includes('__EVENTSNAP_R2_SIGN_UPLOAD_ENDPOINT__')) {
-        return 'R2 no está configurado en la app. Falta endpoint de firmado.';
+    if (code.includes('quota') || code === 'resource-exhausted' || /quota/i.test(msg)) {
+        return 'El álbum del evento ha alcanzado su límite de espacio. Avisa al anfitrión para que lo amplíe.';
     }
-
-    if (msg.includes('No se pudo obtener URL firmada de R2')) {
-        return `Error al pedir URL firmada a R2. ${msg}`;
+    if (code === 'permission-denied' || code === 'storage/unauthorized' || code === 'unauthenticated') {
+        return 'La subida no está permitida ahora mismo (puede que el evento se haya cerrado). Avisa al anfitrión.';
     }
-
-    if (msg.includes('Falló la subida a R2')) {
-        return `Error al subir a R2. ${msg}`;
+    if (code.includes('network') || code === 'unavailable' || code === 'deadline-exceeded'
+        || code === 'storage/retry-limit-exceeded' || /failed to fetch|networkerror|load failed/i.test(msg)
+        || msg.startsWith('No se pudo subir el archivo')) {
+        return 'Parece un problema de conexión. Acércate a una zona con mejor cobertura o wifi y reinténtalo: no perderás las fotos ya subidas.';
     }
-
-    return `No se pudo subir el archivo. ${msg}`;
-}
-
-function inferFileExtension(file, mediaType) {
-    const nameExt = file?.name?.split('.')?.pop()?.toLowerCase();
-    if (nameExt && /^[a-z0-9]+$/.test(nameExt)) return nameExt;
-
-    if (file?.type) {
-        const mimeExt = extensionFromMimeType(file.type);
-        if (mimeExt !== 'bin') return mimeExt;
+    if (code === 'storage/canceled') return 'La subida se ha cancelado. Puedes reintentarla cuando quieras.';
+    if (code === 'invalid-argument' || code === 'storage/invalid-format') {
+        return 'Ese archivo no es válido para subirlo. Elige otra foto o hazla de nuevo.';
     }
-
-    return mediaType === 'video' ? 'webm' : 'jpg';
+    return 'No se pudo subir. Espera unos segundos y reinténtalo; si sigue pasando, avisa al anfitrión.';
 }
 
 // Start

@@ -1,0 +1,18 @@
+{
+  "dependencies": {
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.3.0"
+  },
+  "description": "EventSnap backend: invitation registration, owner admin callables, retention and quota jobs.",
+  "engines": {
+    "node": "20"
+  },
+  "main": "index.js",
+  "name": "eventsnap-functions",
+  "private": true,
+  "scripts": {
+    "check": "node --check index.js && for f in lib/*.js; do node --check \"$f\"; done",
+    "test": "node --test test/*.test.mjs"
+  },
+  "version": "0.1.0"
+}

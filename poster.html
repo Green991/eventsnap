@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cartel con código QR — EventSnap</title>
+<meta name="description" content="Cartel imprimible A4/A5 con el código QR para que tus invitados suban fotos al evento.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/design-system.css">
+<link rel="stylesheet" href="/css/main.css">
+<link rel="stylesheet" href="/css/poster.css">
+</head>
+<body>
+<header class="toolbar">
+  <a class="toolbar-link" href="/dashboard.html">&larr; Volver al panel</a>
+  <div class="toolbar-controls">
+    <label for="posterSize">Tamaño</label>
+    <select id="posterSize">
+      <option value="A4" selected>A4</option>
+      <option value="A5">A5</option>
+    </select>
+    <button id="printPosterBtn" class="btn btn-primary btn-compact" type="button">Imprimir cartel</button>
+  </div>
+</header>
+
+<main class="poster-wrap">
+  <p id="posterLoading" class="poster-state" role="status">Cargando el cartel…</p>
+
+  <div id="posterError" class="poster-state hidden" role="alert">
+    <h1 id="posterErrorTitle">No hemos encontrado este evento</h1>
+    <p id="posterErrorText">Comprueba que el enlace del cartel es correcto o pide al anfitrión que te lo comparta de nuevo.</p>
+  </div>
+
+  <article id="poster" class="poster size-a4 hidden" aria-label="Cartel del evento con código QR">
+    <div class="poster-frame">
+      <p class="poster-brand">EventSnap</p>
+      <h1 id="posterEventName" class="poster-title">Evento</h1>
+      <p id="posterEventDate" class="poster-date"></p>
+      <p id="posterStatusNotice" class="poster-notice hidden" role="status"></p>
+
+      <div class="poster-qr-box">
+        <canvas id="posterQr" width="1024" height="1024" role="img" aria-label="Código QR para subir fotos del evento"></canvas>
+      </div>
+
+      <p class="poster-headline">Escanea, sube tus fotos,<br>sin app ni registro</p>
+
+      <ol class="poster-steps">
+        <li>Apunta con la cámara de tu móvil al código QR.</li>
+        <li>Elige las fotos y vídeos que quieras compartir.</li>
+        <li>Súbelos y míralos aparecer en el álbum del evento.</li>
+      </ol>
+
+      <p class="poster-url" id="posterGuestUrl"></p>
+    </div>
+  </article>
+</main>
+
+<script src="/js/vendor/qrcode.js"></script>
+<script src="/js/vendor/qrcode_UTF8.js"></script>
+<script type="module" src="/js/poster.js"></script>
+</body>
+</html>
