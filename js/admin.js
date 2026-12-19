@@ -1218,7 +1218,7 @@ $('adminSignOutBtn').addEventListener('click', () => signOut(auth));
 getRedirectResult(auth).catch((error) => {
   console.error('Redirect login failed', error);
   signInError.textContent = 'No se pudo completar el acceso con Google. '
-    + 'Inténtalo de nuevo.';
+    + `Inténtalo de nuevo. (${error?.code || 'sin código'})`;
   signInError.classList.remove('hidden');
 });
 onAuthStateChanged(auth, handleUser);
