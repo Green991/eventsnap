@@ -15,3 +15,8 @@
 .lightbox-close { position: absolute; top: 1rem; right: 1rem; font-size: 1.6rem; background: none; border: none; color: #fff; cursor: pointer; z-index: 51; }
 .lightbox-content { max-width: 94vw; max-height: 90vh; display: flex; }
 .lightbox-media { max-width: 94vw; max-height: 90vh; object-fit: contain; }
+
+.album-head { text-align: center; padding: 1rem 0 .5rem; }
+.album-eyebrow { text-transform: uppercase; letter-spacing: .18em; font-size: .72rem; font-weight: 700; color: var(--gold-text, #8a6d1f); margin: 0 0 .4rem; }
+.album-title { font-family: var(--font-serif, Georgia, serif); font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.1; margin: 0; color: var(--ink, #211d16); }
+.album-sub { color: var(--muted, #6b6252); margin: .6rem auto 0; max-width: 28rem; }
