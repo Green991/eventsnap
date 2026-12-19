@@ -53,7 +53,7 @@ form.addEventListener('submit', async (e) => {
     for (const media of body.media) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.style.cssText = 'padding:0;border:none;background:none;cursor:pointer;aspect-ratio:1;overflow:hidden;border-radius:.6rem;position:relative';
+      btn.style.cssText = 'width:100%;min-width:0;padding:0;border:none;background:none;cursor:pointer;aspect-ratio:1;overflow:hidden;border-radius:.6rem;position:relative';
       const thumb = document.createElement(media.type === 'video' ? 'video' : 'img');
       thumb.src = media.url; thumb.loading = 'lazy'; thumb.muted = true; thumb.playsInline = true;
       thumb.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
