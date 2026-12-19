@@ -75,6 +75,9 @@ let switchCameraBtnDefault = ['🔄', 'Cambiar a frontal'];
 const MEDIA_PROVIDER_R2 = 'r2';
 const RETENTION_DAYS = 30;
 const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
+function buildRetentionExpiryTimestamp() {
+    return Timestamp.fromMillis(Date.now() + RETENTION_MS);
+}
 const MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
 const R2_WORKER_BASE_URL = 'https://eventsnapr2.eventsnap-contacto.workers.dev';
 const R2_SIGN_UPLOAD_ENDPOINT = `${R2_WORKER_BASE_URL}/sign-upload`;
