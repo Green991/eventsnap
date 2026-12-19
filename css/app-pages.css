@@ -456,3 +456,24 @@ a, .link-url, code { overflow-wrap: anywhere; }
 .settings-block select, .settings-block input[type="date"] { border-radius: .9rem; min-height: 52px; }
 #closeEventBtn, #archiveEventBtn { color: #8c1d12; border-color: #e5a49c; }
 .btn:active, .filter-btn:active, .media-actions button:active { transform: scale(.98); }
+
+/* Panel: títulos centrados, texto legible (2026-12-20) */
+.dash-card h3, .settings-block h3, .dash-welcome { text-align: center; }
+.settings-block .hint, .dash-card .hint { text-align: center; max-width: 34rem; margin-inline: auto; }
+.event-head { justify-content: center; text-align: center; }
+.qr-wrap, .share-qr { text-align: center; }
+.share-grid img { margin-inline: auto; }
+
+/* Live Wall responsive móvil */
+@media (max-width: 48rem) {
+  .wall-controls { top: auto; bottom: .7rem; left: .7rem; right: .7rem; opacity: .92; }
+  .wall-header { top: .9rem; left: 0; right: 0; max-width: none; text-align: center; padding-inline: 1rem; }
+  .wall-header h1 { font-size: 1.6rem; }
+  .qr-corner { left: auto; right: .9rem; bottom: 5.2rem; padding: .45rem .45rem .3rem; border-radius: 12px; }
+  .qr-corner img { width: 5.2rem; }
+  .qr-text { font-size: .78rem; }
+  .wall-banner { bottom: 5.2rem; left: .9rem; right: auto; max-width: 55vw; font-size: .9rem; }
+  .photo-frame { max-width: 94vw; max-height: 68dvh; }
+  .main-image { max-height: 62dvh; }
+  .wall-status { width: 100%; text-align: center; }
+}
