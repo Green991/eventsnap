@@ -1,5 +1,6 @@
 import { db } from './firebase-config.js';
 import { normalizeSlug } from './security.js';
+import { diag, diagError } from './diag.js';
 import {
   collection,
   doc,
@@ -38,8 +39,15 @@ function readSlugFromLocation() {
 async function getEventBySlug(slug) {
   // Preferred path: a single public lookup document. This avoids granting
   // public list access to the whole events collection.
-  const slugSnap = await getDoc(doc(db, 'slugs', slug));
-  if (slugSnap.exists()) {
+  let slugSnap = null;
+  try {
+    slugSnap = await getDoc(doc(db, 'slugs', slug));
+  } catch (error) {
+    // Live rules may predate the slugs collection (permission-denied):
+    // fall through to the legacy query instead of failing the page.
+    diagError('evento: slugs denegado, fallback legacy', error);
+  }
+  if (slugSnap?.exists()) {
     const eventId = slugSnap.data()?.eventId;
     if (typeof eventId === 'string' && eventId) {
       const eventSnap = await getDoc(doc(db, 'events', eventId));
