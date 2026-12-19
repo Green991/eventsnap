@@ -4,6 +4,7 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, orderBy, onSnapshot, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { isValidSlug, normalizeSlug, resolveSafeMediaUrl, sanitizeEventName, sanitizeUploaderName } from './security.js';
 import { renderQrToImage } from './qr-local.js';
+import { diag, diagError } from './diag.js';
 
 // UI Elements
 const loadingSection = document.getElementById('loadingSection');
@@ -534,6 +535,7 @@ downloadAllBtn.addEventListener('click', async () => {
     downloadAllBtn.disabled = true;
     downloadAllBtn.textContent = "Preparando...";
 
+    diag('dashboard: zip inicio', { media: allPhotosCache.length });
     try {
         if (typeof window.JSZip !== 'function') throw new Error('ZIP unavailable');
         const zip = new window.JSZip();
@@ -571,9 +573,12 @@ downloadAllBtn.addEventListener('click', async () => {
         link.href = URL.createObjectURL(content);
         link.download = `EventSnap_Medios_${new Date().toISOString().slice(0, 10)}.zip`;
         link.click();
-        URL.revokeObjectURL(link.href);
+        diag('dashboard: zip generado', { bytes: content.size, name: link.download });
+        showToast('ZIP generado. Revisa tus descargas.');
+        setTimeout(() => URL.revokeObjectURL(link.href), 4000);
 
     } catch (error) {
+        diagError('dashboard: zip error', error);
         console.error("Error downloading zip:", error);
         showToast('No se pudo generar el ZIP. Inténtalo de nuevo.', true);
     } finally {
