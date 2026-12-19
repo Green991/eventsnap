@@ -215,6 +215,15 @@ getRedirectResult(auth)
   .catch((error) => {
     diagError('auth: getRedirectResult error', error);
     console.error('Redirect login failed', error);
+    if (error?.code === 'auth/user-disabled') {
+      openModal({
+        title: 'Cuenta suspendida',
+        message: 'Tu cuenta de anfitrión está suspendida y no puedes entrar a tu '
+          + 'panel. Si crees que es un error, escríbenos a '
+          + 'eventsnap.contacto@gmail.com y lo revisamos contigo.',
+        showForm: false
+      });
+    }
   });
 onAuthStateChanged(auth, async (user) => {
   diag('auth: onAuthStateChanged', { email: user?.email || null });
