@@ -121,3 +121,12 @@ body { background: var(--color-surface-muted, #ece4d2); }
   .poster-url { font-size: .78rem; }
   .poster-brand { font-size: .75rem; }
 }
+@media (max-width: 48rem) {
+  .poster-frame { gap: .15rem; }
+  .poster-qr-box { width: 38%; }
+  .poster-title { font-size: 1.35rem; margin: .2em 0 0; }
+  .poster-headline { font-size: 1rem; }
+  .poster-steps { font-size: .82rem; }
+  .poster-steps li { margin: .2em 0; }
+  .poster-url { font-size: .72rem; padding-top: .3em; }
+}
