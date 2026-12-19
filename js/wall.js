@@ -3,6 +3,7 @@ import { resolveEventFromLocation, injectThemeStyles, buildAppUrl } from './even
 import { collection, query, onSnapshot, orderBy, doc, limitToLast } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { resolveSafeMediaUrl, sanitizeEventName, sanitizeUploaderName } from './security.js';
 import { renderQrToImage } from './qr-local.js';
+import { diag, diagError } from './diag.js';
 
 // UI Elements
 const wallContainer = document.getElementById('wallContainer');
@@ -168,6 +169,12 @@ function startListening(eventId) {
         if (currentEventStatus === 'archived') return;
         snapshot.docChanges().forEach((change) => {
             const photo = { id: change.doc.id, ...change.doc.data() };
+            diag('muro: medio', {
+                id: photo.id, type: photo.type || null,
+                provider: photo.mediaProvider || null,
+                host: (() => { try { return new URL(photo.mediaUrl || photo.url || '').host; } catch { return null; } })(),
+                status: photo.status || null,
+            });
             const existingIndex = photos.findIndex((p) => p.id === photo.id);
             const wasVisible = existingIndex >= 0;
 
@@ -223,6 +230,7 @@ function startListening(eventId) {
             ? `Pausado · ${photos.length} medios · ${wallDurationSec}s`
             : `Mostrando ${photos.length} medios · ${wallDurationSec}s`);
     }, (error) => {
+        diagError('muro: listener error', error);
         console.error('Wall photos listener error:', error);
         setWallStatus('Sin conexión con el evento. Reintentando…');
     });
@@ -382,8 +390,20 @@ function renderImage(photo, mediaUrl, animate) {
     };
 
     imgObj.onerror = () => {
+        diag('muro: imagen no carga, se retira de la rotación', { id: photo.id, host: (() => { try { return new URL(mediaUrl).host; } catch { return null; } })() });
         console.error("Error loading image", mediaUrl);
-        // Skip to next if broken?
+        // Broken legacy media (e.g. Firebase Storage URLs on Spark) must
+        // not leave the wall black: drop it and advance.
+        const idx = photos.findIndex((item) => item.id === photo.id);
+        if (idx >= 0) photos.splice(idx, 1);
+        if (displayedPhotoId === photo.id) displayedPhotoId = null;
+        if (photos.length) {
+            currentPhotoIndex = currentPhotoIndex % photos.length;
+            renderPhoto(photos[currentPhotoIndex], false);
+            setWallStatus(isPaused
+                ? `Pausado · ${photos.length} medios · ${wallDurationSec}s`
+                : `Mostrando ${photos.length} medios · ${wallDurationSec}s`);
+        }
     };
 }
 
