@@ -859,7 +859,67 @@ export function createHandlers(deps) {
     return update;
   }
 
+
+  // ---- álbum compartido con PIN (owner decision 2026-12-19) ----------------
+  // PIN hash lives in album_pins/{eventId} (rules deny all clients; only this
+  // Worker via service account). Event doc only carries album_enabled.
+  async function sha256Hex(text) {
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function albumSetPin(data, auth) {
+    const user = requireAuth(auth);
+    const payload = assertPayload(data, ['eventId', 'enabled', 'pin']);
+    const eventId = requiredId(payload.eventId, 'eventId');
+    const enabled = requiredBoolean(payload.enabled, 'enabled');
+    const eventSnap = await db.collection('events').doc(eventId).get();
+    if (!eventSnap.exists) throw notFound('Evento no encontrado.');
+    if (eventSnap.data().owner_uid !== user.uid) {
+      throw new BackendError('permission-denied', 'Este evento no es tuyo.');
+    }
+    if (enabled) {
+      const pin = String(payload.pin || '');
+      if (!/^\d{4,8}$/.test(pin)) {
+        throw invalidArgument('El PIN debe tener entre 4 y 8 dígitos.');
+      }
+      const salt = await sha256Hex(`${eventId}:${now()}:${Math.random()}`);
+      await db.collection('album_pins').doc(eventId).set({
+        pinHash: await sha256Hex(`${salt}:${pin}`), salt, updatedAt: serverTimestamp(),
+      });
+    }
+    await db.collection('events').doc(eventId).update({ album_enabled: enabled });
+    await auditBestEffort(user, 'albumSetPin', 'event', eventId, { enabled }, 'success');
+    return { ok: true, enabled };
+  }
+  async function albumList(data) {
+    const payload = assertPayload(data, ['slug', 'pin']);
+    const slug = String(payload.slug || '').trim().toLowerCase();
+    const pin = String(payload.pin || '');
+    if (!slug || !/^\d{4,8}$/.test(pin)) throw invalidArgument('PIN no válido.');
+    const slugSnap = await db.collection('slugs').doc(slug).get();
+    if (!slugSnap.exists) throw notFound('Álbum no encontrado.');
+    const eventId = slugSnap.data().eventId;
+    const eventSnap = await db.collection('events').doc(eventId).get();
+    if (!eventSnap.exists || eventSnap.data().album_enabled !== true) {
+      throw notFound('Este álbum no está disponible.');
+    }
+    const pinSnap = await db.collection('album_pins').doc(eventId).get();
+    if (!pinSnap.exists) throw notFound('Este álbum no está disponible.');
+    const { pinHash, salt } = pinSnap.data();
+    if ((await sha256Hex(`${salt}:${pin}`)) !== pinHash) {
+      throw new BackendError('permission-denied', 'PIN incorrecto.');
+    }
+    const snap = await db.collection('events').doc(eventId).collection('photos').limit(500).get();
+    const media = snap.docs
+      .map((doc) => serializeMedia(doc.id, eventId, doc.data()))
+      .filter((m) => m.status === 'visible' && m.url)
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    return { ok: true, eventName: eventSnap.data().name || 'Evento', media };
+  }
+
   return {
+    albumSetPin,
+    albumList,
     redeemInvitation,
     registerHost,
     adminGetSummary,

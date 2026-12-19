@@ -40,6 +40,8 @@ export const ENDPOINTS = [
   'bootstrapAdmin',
   'redeemInvitation',
   'registerHost',
+  'albumSetPin',
+  'albumList',
   'adminGetSummary',
   'adminListUsers',
   'adminListEvents',
@@ -144,7 +146,7 @@ async function checkRateLimit(env, request, endpoint, uid, nowMs) {
     if (!result?.success) throw resourceExhausted();
     return;
   }
-  const policy = endpoint === 'redeemInvitation' || endpoint === 'registerHost'
+  const policy = ['redeemInvitation', 'registerHost', 'albumList'].includes(endpoint)
     ? { limit: 10, windowMs: 10 * 60 * 1000 }
     : { limit: 180, windowMs: 60 * 1000 };
   const allowed = checkInMemoryRateLimit(
@@ -277,14 +279,14 @@ export async function handleRequest(request, env, overrides = {}) {
         now: overrides.now,
       }));
     const auth = token ? await verify(token) : null;
-    if (!auth) {
+    if (!auth && endpoint !== 'albumList') {
       return jsonResponse(origin, 401, {
         error: { code: 'unauthenticated', message: 'Debes iniciar sesión.' },
       });
     }
 
     const nowMs = overrides.now ? overrides.now() : Date.now();
-    await checkRateLimit(env, request, endpoint, auth.uid, nowMs);
+    await checkRateLimit(env, request, endpoint, auth?.uid || null, nowMs);
 
     const payload = await readJsonBody(request);
     if (payload === null) {
