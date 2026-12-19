@@ -18,7 +18,7 @@ function openLightbox(media) {
   lightboxContent.replaceChildren();
   const el = document.createElement(media.type === 'video' ? 'video' : 'img');
   el.src = media.url;
-  el.style.maxWidth = '94vw'; el.style.maxHeight = '90vh';
+  el.className = 'lightbox-media';
   if (media.type === 'video') { el.controls = true; el.autoplay = true; el.playsInline = true; }
   else el.alt = media.uploader ? `Foto de ${media.uploader}` : 'Foto del evento';
   lightboxContent.append(el);
@@ -53,16 +53,16 @@ form.addEventListener('submit', async (e) => {
     for (const media of body.media) {
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.style.cssText = 'width:100%;min-width:0;padding:0;border:none;background:none;cursor:pointer;aspect-ratio:1;overflow:hidden;border-radius:.6rem;position:relative';
+      btn.className = 'thumb-btn';
       const thumb = document.createElement(media.type === 'video' ? 'video' : 'img');
       thumb.src = media.url; thumb.loading = 'lazy'; thumb.muted = true; thumb.playsInline = true;
-      thumb.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
+      thumb.className = 'thumb-media';
       if (media.type !== 'video') thumb.alt = media.uploader ? `Foto de ${media.uploader}` : 'Foto del evento';
       btn.append(thumb);
       if (media.type === 'video') {
         const badge = document.createElement('span');
         badge.textContent = '▶';
-        badge.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1.6rem;text-shadow:0 1px 6px #000';
+        badge.className = 'thumb-badge';
         btn.append(badge);
       }
       btn.addEventListener('click', () => openLightbox(media));
