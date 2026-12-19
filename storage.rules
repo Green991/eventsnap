@@ -1,30 +1,32 @@
 rules_version = '2';
+
+// Firebase Storage is LEGACY ONLY. New media goes to Cloudflare R2: the
+// existing Storage bucket cannot be served on the free Spark plan and
+// Blaze (pay-as-you-go) is explicitly out of scope, so no client may
+// create objects here anymore. Existing objects stay readable by
+// unguessable URL for the wall/dashboard, cannot be listed or
+// overwritten, and the event owner may still delete them if the bucket
+// ever becomes reachable again. The API Worker queues legacy deletions
+// for manual handling instead of pretending they happened.
+
 service firebase.storage {
   match /b/{bucket}/o {
-    
-    // Fotos de Eventos
-    // Ruta: event_photos/{eventId}/{fileName}
+    function isEventOwner(eventId) {
+      return request.auth != null
+        && firestore.get(
+          /databases/(default)/documents/events/$(eventId)
+        ).data.owner_uid == request.auth.uid;
+    }
+
     match /event_photos/{eventId}/{fileName} {
-      // Lectura pública (para galerías)
-      allow read: if true;
-      
-      // Escritura pública (invitados sin login) con validación reforzada.
-      // Imágenes: hasta 25MB
-      // Vídeos cortos: hasta 12MB
-      allow create: if
-        request.resource.size > 0 &&
-        (
-          (
-            request.resource.contentType.matches('image/(jpeg|jpg|png|webp)(;.*)?') &&
-            request.resource.size < 25 * 1024 * 1024
-          ) || (
-            request.resource.contentType.matches('video/(mp4|webm|quicktime)(;.*)?') &&
-            request.resource.size < 12 * 1024 * 1024
-          )
-        );
-      
-      // Borrado solo para usuarios autenticados (Anfitriones)
-      allow delete: if request.auth != null;
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if false;
+      allow delete: if isEventOwner(eventId);
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
     }
   }
 }

@@ -1,6 +1,8 @@
 import { db } from './firebase-config.js';
 import { resolveEventFromLocation, injectThemeStyles, buildAppUrl } from './event-loader.js';
-import { collection, query, onSnapshot, orderBy, doc, limitToLast } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { collection, query, onSnapshot, orderBy, doc, limitToLast } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { resolveSafeMediaUrl, sanitizeEventName, sanitizeUploaderName } from './security.js';
+import { renderQrToImage } from './qr-local.js';
 
 // UI Elements
 const wallContainer = document.getElementById('wallContainer');
@@ -15,6 +17,13 @@ const togglePlaybackBtn = document.getElementById('togglePlaybackBtn');
 const nextPhotoBtn = document.getElementById('nextPhotoBtn');
 const fullscreenBtn = document.getElementById('fullscreenBtn');
 const wallStatus = document.getElementById('wallStatus');
+const wallHeader = document.getElementById('wallHeader');
+const wallEventName = document.getElementById('wallEventName');
+const wallEventDate = document.getElementById('wallEventDate');
+const wallBanner = document.getElementById('wallBanner');
+const wallClosed = document.getElementById('wallClosed');
+const qrCorner = document.getElementById('qrCorner');
+const featuredBadge = document.getElementById('featuredBadge');
 
 // State
 let photos = [];
@@ -28,6 +37,10 @@ let breakingResumeTimeout = null;
 let wallDurationSec = 6;
 let wallEventUnsubscribe = null;
 let activeMediaKind = 'image'; // 'image' | 'video'
+let currentEventStatus = 'active'; // 'active' | 'closed' | 'archived'
+let currentEventId = null;
+let isListeningPhotos = false;
+let displayedPhotoId = null;
 
 const WALL_DURATION_DEFAULT_SEC = 6;
 const WALL_DURATION_MIN_SEC = 3;
@@ -36,10 +49,17 @@ const WALL_HISTORY_LIMIT = 250;
 
 // Init
 async function init() {
-    const resolved = await resolveEventFromLocation();
+    let resolved;
+    try {
+        resolved = await resolveEventFromLocation();
+    } catch (error) {
+        console.error(error);
+        loadingMsg.textContent = 'Error de conexión.';
+        return;
+    }
 
     if (!resolved?.slug) {
-        loadingMsg.textContent = "Error: Falta el slug del evento.";
+        loadingMsg.textContent = 'Error: Falta el slug del evento.';
         return;
     }
 
@@ -51,19 +71,19 @@ async function init() {
 
         const eventId = resolved.eventId;
         const eventData = resolved.eventData;
+        currentEventId = eventId;
 
         wallDurationSec = normalizeWallDurationSec(eventData?.wall_photo_duration_sec);
 
         // Apply Theme
         applyTheme(eventData);
+        applyEventState(eventData);
 
-        // Generate QR
-        const eventUrl = buildAppUrl(resolved.slug);
-        qrCode.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(eventUrl)}`;
+        // QR local al enlace de invitado /e/:slug
+        renderQrToImage(qrCode, buildAppUrl(resolved.slug));
 
-        // Start Listening
-        startListening(eventId);
         subscribeWallSettings(eventId);
+        if (currentEventStatus !== 'archived') startListening(eventId);
 
     } catch (error) {
         console.error(error);
@@ -75,7 +95,65 @@ function applyTheme(eventData) {
     injectThemeStyles(eventData.theme || 'wedding');
 }
 
+// --- Contrato de datos Fase 1 ---
+function normalizeEventStatus(raw) {
+    return raw === 'closed' || raw === 'archived' ? raw : 'active';
+}
+function isVisibleMedia(photo) {
+    // Solo 'visible' o ausente (medios anteriores a la Fase 1). Nunca hidden/pending.
+    return photo?.status === undefined || photo?.status === null || photo?.status === 'visible';
+}
+function formatEventDate(raw) {
+    if (typeof raw !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return '';
+    const [y, m, d] = raw.split('-').map(Number);
+    const date = new Date(y, m - 1, d);
+    if (date.getFullYear() !== y || date.getMonth() !== m - 1 || date.getDate() !== d) return '';
+    return new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+function sortPhotos() {
+    // Destacadas primero en la rotación; dentro de cada grupo, orden de llegada.
+    photos.sort((a, b) => Number(b.featured === true) - Number(a.featured === true)
+        || (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+    const idx = photos.findIndex((photo) => photo.id === displayedPhotoId);
+    if (idx >= 0) currentPhotoIndex = idx;
+    else if (photos.length) currentPhotoIndex = currentPhotoIndex % photos.length;
+}
+function applyEventState(eventData) {
+    currentEventStatus = normalizeEventStatus(eventData?.status);
+    const name = sanitizeEventName(eventData?.name);
+    if (name && wallEventName) wallEventName.textContent = name;
+    if (name) document.title = `${name} · Muro en vivo - EventSnap`;
+    wallHeader?.classList.toggle('hidden', !name || currentEventStatus === 'archived');
+    const dateLabel = formatEventDate(eventData?.event_date);
+    if (wallEventDate) {
+        wallEventDate.textContent = dateLabel ? `📅 ${dateLabel}` : '';
+        wallEventDate.classList.toggle('hidden', !dateLabel);
+    }
+    if (currentEventStatus === 'archived') {
+        // Decisión: archivado = pantalla de cierre sin medios ni QR.
+        stopRotation();
+        breakingQueue = [];
+        deactivateWallVideo();
+        photoFrame.classList.add('hidden');
+        loadingMsg.classList.add('hidden');
+        qrCorner?.classList.add('hidden');
+        wallBanner?.classList.add('hidden');
+        wallClosed?.classList.remove('hidden');
+        setWallStatus('Evento terminado');
+        return;
+    }
+    wallClosed?.classList.add('hidden');
+    // Cerrado: sigue mostrando los medios visibles, sin QR de subida.
+    qrCorner?.classList.toggle('hidden', currentEventStatus === 'closed');
+    if (wallBanner) {
+        wallBanner.textContent = '🌙 La subida de fotos está cerrada. ¡Gracias por participar!';
+        wallBanner.classList.toggle('hidden', currentEventStatus !== 'closed');
+    }
+}
+
 function startListening(eventId) {
+    if (isListeningPhotos) return;
+    isListeningPhotos = true;
     loadingMsg.classList.add('hidden');
     setWallStatus('Conectado. Esperando fotos...');
 
@@ -87,64 +165,66 @@ function startListening(eventId) {
     );
 
     onSnapshot(q, (snapshot) => {
-        let hasNewPhotos = false;
-
+        if (currentEventStatus === 'archived') return;
         snapshot.docChanges().forEach((change) => {
-            if (change.type === "added") {
-                const photo = { id: change.doc.id, ...change.doc.data() };
-                const mediaType = photo.type || 'image';
-                if (!['image', 'video'].includes(mediaType)) {
-                    return;
-                }
-                const now = Date.now();
-                const photoTime = photo.createdAt ? photo.createdAt.toMillis() : now;
-                const isRecent = (now - photoTime) < 30 * 1000;
+            const photo = { id: change.doc.id, ...change.doc.data() };
+            const existingIndex = photos.findIndex((p) => p.id === photo.id);
+            const wasVisible = existingIndex >= 0;
 
-                // Add to array if not exists (dup check just in case)
-                if (!photos.find(p => p.id === photo.id)) {
-                    photos.push(photo);
-                    hasNewPhotos = true;
-                }
-
-                if (isRecent) {
-                    enqueueBreakingNews(photo);
-                }
+            if (change.type === 'removed' || !isVisibleMedia(photo)) {
+                if (wasVisible) photos.splice(existingIndex, 1);
+                breakingQueue = breakingQueue.filter((item) => item.id !== photo.id);
+                if (displayedPhotoId === photo.id) displayedPhotoId = null;
+                return;
             }
 
-            if (change.type === "removed") {
-                const removedId = change.doc.id;
-                photos = photos.filter((photo) => photo.id !== removedId);
+            const mediaType = photo.type === 'video' ? 'video' : photo.type === 'photo' || photo.type === 'image' ? 'photo' : '';
+            const expiresAtMs = photo.expiresAt?.toMillis?.();
+            if (!mediaType || !resolveMediaUrl(photo)
+                || (Number.isFinite(expiresAtMs) && expiresAtMs <= Date.now())) {
+                if (wasVisible) photos.splice(existingIndex, 1);
+                return;
+            }
+            photo.type = mediaType;
+            photo.featured = photo.featured === true;
+            if (wasVisible) photos[existingIndex] = photo;
+            else photos.push(photo);
 
-                if (photos.length === 0) {
-                    currentPhotoIndex = 0;
-                    stopRotation();
-                    deactivateWallVideo();
-                    photoFrame.classList.add('hidden');
-                    setWallStatus('Esperando la primera foto...');
-                } else {
-                    currentPhotoIndex = currentPhotoIndex % photos.length;
-                }
+            const photoTime = photo.createdAt ? photo.createdAt.toMillis() : Date.now();
+            const isRecent = (Date.now() - photoTime) < 30 * 1000;
+            // Nueva foto visible, o foto aprobada ahora por el anfitrión: a pantalla.
+            if (!wasVisible && (isRecent || change.type === 'modified')) {
+                enqueueBreakingNews(photo);
             }
         });
-
-        if (photos.length > 0 && !rotationInterval && !isBreakingNews && !isPaused) {
-            // Start rotation if not running
-            startRotation();
-            setWallStatus(`Mostrando ${photos.length} medios · ${wallDurationSec}s`);
-        }
+        sortPhotos();
 
         if (photos.length === 0) {
-            loadingMsg.textContent = "Esperando la primera foto... 📸";
+            currentPhotoIndex = 0;
+            stopRotation();
+            deactivateWallVideo();
+            photoFrame.classList.add('hidden');
+            loadingMsg.textContent = currentEventStatus === 'closed'
+                ? 'La subida está cerrada y aún no hay fotos para mostrar.'
+                : 'Esperando la primera foto... 📸';
             loadingMsg.classList.remove('hidden');
             setWallStatus('Esperando la primera foto...');
-        } else {
-            loadingMsg.classList.add('hidden');
-            if (!hasNewPhotos) {
-                setWallStatus(isPaused
-                    ? `Pausado · ${photos.length} medios · ${wallDurationSec}s`
-                    : `Mostrando ${photos.length} medios · ${wallDurationSec}s`);
-            }
+            return;
         }
+        loadingMsg.classList.add('hidden');
+        if (!displayedPhotoId) {
+            // Incluye el caso de ocultar la foto que se estaba proyectando.
+            isBreakingNews = false;
+            if (breakingResumeTimeout) clearTimeout(breakingResumeTimeout);
+            renderPhoto(photos[currentPhotoIndex], false);
+        }
+        if (!rotationInterval && !isBreakingNews && !isPaused) startRotation();
+        setWallStatus(isPaused
+            ? `Pausado · ${photos.length} medios · ${wallDurationSec}s`
+            : `Mostrando ${photos.length} medios · ${wallDurationSec}s`);
+    }, (error) => {
+        console.error('Wall photos listener error:', error);
+        setWallStatus('Sin conexión con el evento. Reintentando…');
     });
 }
 
@@ -164,6 +244,12 @@ function subscribeWallSettings(eventId) {
         if (!eventSnap.exists()) return;
 
         const eventData = eventSnap.data();
+        const previousStatus = currentEventStatus;
+        applyEventState(eventData);
+        if (previousStatus === 'archived' && currentEventStatus !== 'archived' && currentEventId) {
+            startListening(currentEventId);
+            if (photos.length && !isPaused) startRotation();
+        }
         const nextDuration = normalizeWallDurationSec(eventData?.wall_photo_duration_sec);
         const changed = nextDuration !== wallDurationSec;
         wallDurationSec = nextDuration;
@@ -243,6 +329,8 @@ function renderPhoto(photo, animate) {
         return;
     }
 
+    displayedPhotoId = photo.id;
+    featuredBadge?.classList.toggle('hidden', photo.featured !== true);
     const mediaType = photo?.type || 'image';
     if (mediaType === 'video') {
         renderVideo(photo, mediaUrl, animate);
@@ -257,6 +345,7 @@ function renderImage(photo, mediaUrl, animate) {
 
     // Preload image object
     const imgObj = new Image();
+    imgObj.referrerPolicy = 'no-referrer';
     imgObj.src = mediaUrl;
 
     imgObj.onload = () => {
@@ -265,10 +354,11 @@ function renderImage(photo, mediaUrl, animate) {
         const currentImg = activeImage === 1 ? img1 : img2;
 
         // Prepare next image (hidden)
+        nextImg.referrerPolicy = 'no-referrer';
         nextImg.src = mediaUrl;
 
         // Update text logic (could be cross-faded too but instant swap is usually fine for text)
-        uploaderName.textContent = photo.uploader || "Anónimo";
+        uploaderName.textContent = sanitizeUploaderName(photo.uploader);
 
         // Show Frame if hidden
         photoFrame.classList.remove('hidden');
@@ -326,7 +416,7 @@ function renderVideo(photo, mediaUrl, animate) {
     });
 
     activeMediaKind = 'video';
-    uploaderName.textContent = photo.uploader || 'Anónimo';
+    uploaderName.textContent = sanitizeUploaderName(photo.uploader);
     photoFrame.classList.remove('hidden');
 
     if (animate) {
@@ -352,7 +442,7 @@ function deactivateWallVideo() {
 }
 
 function resolveMediaUrl(photo) {
-    return photo?.mediaUrl || photo?.url || '';
+    return resolveSafeMediaUrl(photo);
 }
 
 function setWallStatus(message) {
@@ -371,6 +461,10 @@ function showNextPhotoManually() {
 function setPaused(paused) {
     isPaused = paused;
 
+    if (togglePlaybackBtn) {
+        togglePlaybackBtn.setAttribute('aria-pressed', String(paused));
+        togglePlaybackBtn.setAttribute('aria-label', paused ? 'Reanudar la rotación de fotos' : 'Pausar la rotación de fotos');
+    }
     if (isPaused) {
         stopRotation();
         if (togglePlaybackBtn) togglePlaybackBtn.textContent = '▶️ Reanudar';
@@ -391,21 +485,22 @@ fullscreenBtn?.addEventListener('click', async () => {
     try {
         if (!document.fullscreenElement) {
             await document.documentElement.requestFullscreen();
-            fullscreenBtn.textContent = '🪟 Salir';
+            fullscreenBtn.textContent = '🪟 Salir de pantalla completa'; fullscreenBtn.setAttribute('aria-label', 'Salir de pantalla completa');
             return;
         }
 
         await document.exitFullscreen();
-        fullscreenBtn.textContent = '🖥️ Fullscreen';
+        fullscreenBtn.textContent = '🖥️ Pantalla completa'; fullscreenBtn.setAttribute('aria-label', 'Ver el muro en pantalla completa');
     } catch (error) {
         console.error('Fullscreen error', error);
-        setWallStatus('No se pudo cambiar fullscreen');
+        setWallStatus('No se pudo cambiar a pantalla completa');
     }
 });
 
 document.addEventListener('fullscreenchange', () => {
     if (!fullscreenBtn) return;
-    fullscreenBtn.textContent = document.fullscreenElement ? '🪟 Salir' : '🖥️ Fullscreen';
+    fullscreenBtn.textContent = document.fullscreenElement ? '🪟 Salir de pantalla completa' : '🖥️ Pantalla completa';
+    fullscreenBtn.setAttribute('aria-label', document.fullscreenElement ? 'Salir de pantalla completa' : 'Ver el muro en pantalla completa');
 });
 
 // Cursor Hiding logic

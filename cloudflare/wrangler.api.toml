@@ -1,0 +1,41 @@
+# EventSnap API Worker — configuración de ejemplo SIN secretos.
+# Despliegue (plan gratuito de Cloudflare Workers):
+#   wrangler deploy -c cloudflare/wrangler.api.toml
+#   wrangler secret put FIREBASE_SERVICE_ACCOUNT_JSON -c cloudflare/wrangler.api.toml
+# Los secretos nunca van en este archivo ni en el repo.
+# Antes de desplegar, ajusta ALLOWED_ORIGINS a los orígenes exactos de
+# producción/preview que deban llamar a la API (sin comodines).
+
+name = "eventsnap-api"
+main = "api-worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[vars]
+# Orígenes exactos permitidos (producción + preview aprobada).
+ALLOWED_ORIGINS = "https://eventsnap-app-firebase.vercel.app,https://eventsnap-app-firebase-git-muse-0d8acc-frans-projects-29c81f4d.vercel.app"
+FIREBASE_PROJECT_ID = "eventsnap-fefcc"
+# Los cron arrancan en dry-run (solo cuentan y registran). Cambiar a
+# "false" tras revisar los logs de una primera ejecución.
+JOBS_DRY_RUN = "true"
+# Bootstrap único del dueño: al entrar en /admin con esta cuenta verificada
+# se concede el claim admin. Quitar esta var tras el primer acceso.
+
+# Mismo bucket que usa el Worker de subidas (eventsnapr2); el binding
+# permite borrar objetos R2 sin claves S3 ni secretos extra.
+[[r2_buckets]]
+binding = "EVENTSNAP_MEDIA_BUCKET"
+bucket_name = "eventsnap-media"
+
+# Cron Triggers gratuitos (UTC): retención 03:00, cuota/backfill 03:30.
+[triggers]
+crons = ["0 3 * * *", "30 3 * * *"]
+
+# Opcional: rate limiting nativo de Cloudflare si está disponible en la
+# cuenta. Sin él, el Worker aplica un límite básico en memoria.
+# [[ratelimits]]
+# name = "API_RATE_LIMITER"
+# namespace_id = "1001"
+# simple = { limit = 180, period = 60 }
+
+# Primer despliegue vía Workers Builds: 2026-12-19.

@@ -1,0 +1,10 @@
+{
+  "name": "eventsnap",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs && node tests/static-check.mjs",
+    "test:api": "node --test tests/api-*.test.mjs"
+  }
+}

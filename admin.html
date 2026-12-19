@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EventSnap — Panel del dueño</title>
+<meta name="description" content="Panel privado de administración de EventSnap.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#fbf7ee">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/css/design-system.css">
+<link rel="stylesheet" href="/css/admin.css">
+</head>
+<body class="admin-body">
+<a class="skip-link" href="#adminMain">Saltar al contenido</a>
+
+<!-- Estado: comprobando sesión -->
+<section class="admin-gate" id="gateLoading" aria-live="polite">
+  <div class="card admin-gate__card">
+    <img class="brand-mark" src="/assets/favicon.svg" alt="" width="56" height="56">
+    <h1 class="title">Panel del dueño</h1>
+    <p class="muted"><span class="spinner" aria-hidden="true"></span> Comprobando tu sesión…</p>
+  </div>
+</section>
+
+<!-- Estado: sin sesión -->
+<section class="admin-gate hidden" id="gateSignIn">
+  <div class="card admin-gate__card">
+    <img class="brand-mark" src="/assets/favicon.svg" alt="" width="56" height="56">
+    <h1 class="title">Panel del dueño</h1>
+    <p class="muted">Acceso restringido a la cuenta administradora de EventSnap. Entra con Google para continuar.</p>
+    <div class="alert alert--error hidden" id="signInError" role="alert"></div>
+    <div class="admin-gate__actions">
+      <button class="btn btn--gold btn--lg btn--block" id="adminSignInBtn" type="button">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
+        Entrar con Google
+      </button>
+      <a class="btn btn--ghost" href="/">Volver a la web</a>
+    </div>
+  </div>
+</section>
+
+<!-- Estado: sesión sin permiso de administrador -->
+<section class="admin-gate hidden" id="gateDenied">
+  <div class="card admin-gate__card">
+    <img class="brand-mark" src="/assets/favicon.svg" alt="" width="56" height="56">
+    <h1 class="title">Acceso denegado</h1>
+    <p class="muted" id="deniedMessage">Esta cuenta no tiene permiso de administración de EventSnap.</p>
+    <div class="admin-gate__actions">
+      <button class="btn btn--primary btn--lg btn--block" id="deniedSignOutBtn" type="button">Cerrar sesión</button>
+      <a class="btn btn--ghost" href="/">Volver a la web</a>
+    </div>
+  </div>
+</section>
+
+<!-- Panel -->
+<div class="admin-shell hidden" id="adminShell">
+  <header class="admin-topbar">
+    <div class="admin-topbar__inner">
+      <a class="admin-brand" href="/admin.html">
+        <img src="/assets/favicon.svg" alt="" width="32" height="32">
+        EventSnap <span class="badge badge--gold">Dueño</span>
+      </a>
+      <div class="admin-account">
+        <span class="admin-account__email" id="adminEmail"></span>
+        <a class="btn btn--ghost btn--sm" href="/">Ver web</a>
+        <button class="btn btn--outline btn--sm" id="adminSignOutBtn" type="button">Cerrar sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="admin-layout">
+    <nav class="admin-nav" aria-label="Secciones del panel">
+      <div class="tabs" role="tablist" aria-label="Secciones">
+        <button class="tab" type="button" role="tab" id="tab-summary" aria-controls="section-summary" aria-selected="true" data-section="summary">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+          Resumen
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-users" aria-controls="section-users" aria-selected="false" data-section="users">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>
+          Usuarios
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-events" aria-controls="section-events" aria-selected="false" data-section="events">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+          Eventos
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-media" aria-controls="section-media" aria-selected="false" data-section="media">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-4.5-4.5L6 21"/></svg>
+          Medios y moderación
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-codes" aria-controls="section-codes" aria-selected="false" data-section="codes">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+          Códigos
+        </button>
+        <button class="tab" type="button" role="tab" id="tab-audit" aria-controls="section-audit" aria-selected="false" data-section="audit">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg>
+          Auditoría
+        </button>
+      </div>
+    </nav>
+
+    <main class="admin-main" id="adminMain">
+      <div class="alert alert--warning hidden" id="backendAlert" role="alert"></div>
+
+      <!-- Resumen -->
+      <section class="admin-section" id="section-summary" role="tabpanel" aria-labelledby="tab-summary">
+        <div class="admin-section__head">
+          <div>
+            <h1 class="title">Resumen</h1>
+            <p class="muted" id="summaryUpdated">Estado general del servicio.</p>
+          </div>
+          <button class="btn btn--outline" type="button" data-refresh="summary">Actualizar</button>
+        </div>
+        <div id="summaryContent"></div>
+      </section>
+
+      <!-- Usuarios -->
+      <section class="admin-section" id="section-users" role="tabpanel" aria-labelledby="tab-users" hidden>
+        <div class="admin-section__head">
+          <div>
+            <h2 class="title">Usuarios</h2>
+            <p class="muted">Anfitriones, planes, cuotas y suspensiones.</p>
+          </div>
+          <button class="btn btn--outline" type="button" data-refresh="users">Actualizar</button>
+        </div>
+        <form class="admin-toolbar" data-search-form="users">
+          <div class="field">
+            <label class="label" for="usersQuery">Buscar usuarios</label>
+            <div class="search-field">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+              <input class="input" id="usersQuery" type="search" placeholder="Correo o UID" autocomplete="off">
+            </div>
+          </div>
+          <button class="btn btn--primary" type="submit">Buscar</button>
+        </form>
+        <div id="usersContent"></div>
+      </section>
+
+      <!-- Eventos -->
+      <section class="admin-section" id="section-events" role="tabpanel" aria-labelledby="tab-events" hidden>
+        <div class="admin-section__head">
+          <div>
+            <h2 class="title">Eventos</h2>
+            <p class="muted">Estado, propietario y proveedor de medios de cada evento.</p>
+          </div>
+          <button class="btn btn--outline" type="button" data-refresh="events">Actualizar</button>
+        </div>
+        <form class="admin-toolbar" data-search-form="events">
+          <div class="field">
+            <label class="label" for="eventsQuery">Buscar eventos</label>
+            <div class="search-field">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+              <input class="input" id="eventsQuery" type="search" placeholder="Nombre, slug o UID del dueño" autocomplete="off">
+            </div>
+          </div>
+          <div class="field field--narrow">
+            <label class="label" for="eventsStatus">Estado</label>
+            <select class="select" id="eventsStatus">
+              <option value="">Todos</option>
+              <option value="active">Activo</option>
+              <option value="closed">Cerrado</option>
+              <option value="archived">Archivado</option>
+            </select>
+          </div>
+          <button class="btn btn--primary" type="submit">Buscar</button>
+        </form>
+        <div id="eventsContent"></div>
+      </section>
+
+      <!-- Medios -->
+      <section class="admin-section" id="section-media" role="tabpanel" aria-labelledby="tab-media" hidden>
+        <div class="admin-section__head">
+          <div>
+            <h2 class="title">Medios y moderación</h2>
+            <p class="muted">Revisa, oculta o elimina fotos y vídeos de cualquier evento.</p>
+          </div>
+          <button class="btn btn--outline" type="button" data-refresh="media">Actualizar</button>
+        </div>
+        <form class="admin-toolbar" data-search-form="media">
+          <div class="field">
+            <label class="label" for="mediaQuery">Buscar medios</label>
+            <div class="search-field">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+              <input class="input" id="mediaQuery" type="search" placeholder="Evento, invitado o ID" autocomplete="off">
+            </div>
+          </div>
+          <div class="field field--narrow">
+            <label class="label" for="mediaStatus">Estado</label>
+            <select class="select" id="mediaStatus">
+              <option value="">Todos</option>
+              <option value="pending">Pendientes</option>
+              <option value="visible">Visibles</option>
+              <option value="hidden">Ocultos</option>
+            </select>
+          </div>
+          <div class="field field--narrow">
+            <label class="label" for="mediaEventId">ID de evento</label>
+            <input class="input" id="mediaEventId" type="text" placeholder="Opcional" autocomplete="off">
+          </div>
+          <button class="btn btn--primary" type="submit">Buscar</button>
+        </form>
+        <div id="mediaContent"></div>
+      </section>
+
+      <!-- Códigos -->
+      <section class="admin-section" id="section-codes" role="tabpanel" aria-labelledby="tab-codes" hidden>
+        <div class="admin-section__head">
+          <div>
+            <h2 class="title">Códigos de invitación</h2>
+            <p class="muted">Crea códigos para nuevos anfitriones y revoca los que ya no deban usarse.</p>
+          </div>
+          <button class="btn btn--outline" type="button" data-refresh="codes">Actualizar</button>
+        </div>
+        <form class="card action-form" id="createCodeForm">
+          <h3 class="subtitle">Crear código nuevo</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label class="label" for="codeLabel">Etiqueta</label>
+              <input class="input" id="codeLabel" type="text" maxlength="80" placeholder="Ej.: boda de prueba, Instagram…" autocomplete="off">
+              <p class="hint">Solo para que recuerdes para quién o para qué es.</p>
+            </div>
+            <div class="field">
+              <label class="label" for="codeMaxUses">Usos máximos</label>
+              <input class="input" id="codeMaxUses" type="number" min="1" max="1000" step="1" value="1" required>
+            </div>
+            <div class="field">
+              <label class="label" for="codeExpiresDays">Caduca en (días)</label>
+              <input class="input" id="codeExpiresDays" type="number" min="1" max="365" step="1" value="30" required>
+            </div>
+          </div>
+          <div>
+            <button class="btn btn--gold" id="createCodeBtn" type="submit">Crear código</button>
+          </div>
+          <div id="createdCodeBox"></div>
+        </form>
+        <div id="codesContent"></div>
+      </section>
+
+      <!-- Auditoría -->
+      <section class="admin-section" id="section-audit" role="tabpanel" aria-labelledby="tab-audit" hidden>
+        <div class="admin-section__head">
+          <div>
+            <h2 class="title">Auditoría</h2>
+            <p class="muted">Registro de acciones administrativas.</p>
+          </div>
+          <button class="btn btn--outline" type="button" data-refresh="audit">Actualizar</button>
+        </div>
+        <div id="auditContent"></div>
+      </section>
+    </main>
+  </div>
+</div>
+
+<!-- Modal genérico de confirmación / formulario -->
+<div id="adminModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adminModalTitle" aria-describedby="adminModalBody">
+  <div class="modal modal--wide">
+    <h2 class="modal__title" id="adminModalTitle"></h2>
+    <div id="adminModalBody" class="stack modal__body"></div>
+    <div class="modal__actions" id="adminModalActions"></div>
+  </div>
+</div>
+
+<div class="toast-region" id="toastRegion" aria-live="polite" aria-atomic="false"></div>
+
+<script type="module" src="/js/admin.js"></script>
+</body>
+</html>
