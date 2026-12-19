@@ -39,6 +39,7 @@ const MAX_JSON_BYTES = 16 * 1024;
 export const ENDPOINTS = [
   'bootstrapAdmin',
   'redeemInvitation',
+  'registerHost',
   'adminGetSummary',
   'adminListUsers',
   'adminListEvents',
@@ -143,7 +144,7 @@ async function checkRateLimit(env, request, endpoint, uid, nowMs) {
     if (!result?.success) throw resourceExhausted();
     return;
   }
-  const policy = endpoint === 'redeemInvitation'
+  const policy = endpoint === 'redeemInvitation' || endpoint === 'registerHost'
     ? { limit: 10, windowMs: 10 * 60 * 1000 }
     : { limit: 180, windowMs: 60 * 1000 };
   const allowed = checkInMemoryRateLimit(
