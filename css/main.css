@@ -207,3 +207,11 @@ button, input, select, textarea { font: inherit; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .btn:hover, .btn:active { transform: none; }
 }
+
+.privacy-mini { font-size: .78rem; line-height: 1.5; color: var(--muted, #6b6252); text-align: center; margin: .9rem auto 0; max-width: 22rem; }
+.privacy-details { display: block; margin-top: .25rem; }
+.privacy-details summary { display: inline-block; cursor: pointer; color: var(--gold-text, #8a6d1f); font-weight: 600; list-style: none; }
+.privacy-details summary::-webkit-details-marker { display: none; }
+.privacy-details summary::after { content: " ▾"; }
+.privacy-details[open ] summary::after { content: " ▴"; }
+.privacy-details > span { display: block; margin-top: .4rem; }
