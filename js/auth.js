@@ -122,7 +122,10 @@ async function checkHostAccess(user) {
       window.location.href = 'dashboard.html';
       return;
     }
-    showInvitationForm(user);
+    diag('auth: registerHost inicio');
+    await callBackend('registerHost', {}, user);
+    diag('auth: registerHost OK');
+    window.location.href = 'dashboard.html';
   } catch (error) {
     console.error('Could not verify host access', error);
     showAccessProblem(user);

@@ -269,6 +269,37 @@ export function createHandlers(deps) {
     return result;
   }
 
+  // ---- registerHost (open registration, owner decision 2026-12-19) --------
+  async function registerHost(data, auth) {
+    const user = requireAuth(auth);
+    assertPayload(data, []);
+    if (!user.email) {
+      throw failedPrecondition('Tu cuenta no tiene un correo válido.');
+    }
+    const userRef = db.collection('users').doc(user.uid);
+    const result = await db.runTransaction(async (tx) => {
+      const userSnap = await tx.get(userRef);
+      if (userSnap.exists) return { ok: true, created: false, alreadyHost: true };
+      tx.set(userRef, {
+        email: user.email,
+        emailLower: user.email.toLowerCase(),
+        role: 'host',
+        plan: 'free',
+        plan_storage_limit: 200,
+        max_events: 1,
+        storage_used: 0,
+        suspended: false,
+        event_active_id: null,
+        createdAt: serverTimestamp(),
+      });
+      return { ok: true, created: true };
+    });
+    if (result.created) {
+      await auditBestEffort(user, 'registerHost', 'user', user.uid, {}, 'success');
+    }
+    return result;
+  }
+
   // ---- summary ---------------------------------------------------------------
   const labeled = async (label, promise) => {
     try { return await promise; } catch (error) {
@@ -830,6 +861,7 @@ export function createHandlers(deps) {
 
   return {
     redeemInvitation,
+    registerHost,
     adminGetSummary,
     adminListUsers,
     adminListEvents,
