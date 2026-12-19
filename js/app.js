@@ -355,8 +355,34 @@ async function uploadGalleryPhoto(item) {
   diag('invitado: subida galería inicio', { name: item?.file?.name, size: item?.file?.size });
     const file = item.file;
     const mime = String(file.type || '').toLowerCase().split(';')[0].trim();
+    if (['video/mp4', 'video/quicktime', 'video/webm'].includes(mime)) {
+        if (!file.size) throw new Error('Ese vídeo parece vacío o dañado. Elige otro.');
+        if (file.size > MAX_VIDEO_SIZE_MB * 1024 * 1024) {
+            throw new Error(`El archivo supera los ${MAX_VIDEO_SIZE_MB} MB. Elige un vídeo más corto o ligero.`);
+        }
+        let durationSec;
+        try { durationSec = await getVideoDurationSeconds(file); }
+        catch { throw new Error('No pudimos leer ese vídeo. Puede estar dañado o en un formato no compatible; elige otro.'); }
+        if (durationSec > MAX_VIDEO_DURATION_SEC + 0.2) {
+            throw new Error(`La duración máxima del vídeo es de ${MAX_VIDEO_DURATION_SEC} segundos. Recórtalo o graba uno nuevo.`);
+        }
+        const videoFile = new File([file], normalizeFileName(file.name, extensionFromMimeType(mime, 'mp4')), {
+            type: mime, lastModified: Date.now()
+        });
+        const uploadResult = await uploadMediaFile({
+            selectedFile: videoFile, mediaType: 'video', eventId: currentEventId,
+            onProgress: (progress) => { item.progress = progress; renderUploadQueue(); }
+        });
+        await createMediaDocument({
+            uploadResult, mediaType: 'video', mimeType: mime,
+            fileSizeBytes: videoFile.size,
+            durationSec: Math.min(MAX_VIDEO_DURATION_SEC, Number(durationSec.toFixed(2))),
+            hasAudio: true
+        });
+        return;
+    }
     if (!ALLOWED_PHOTO_MIME_TYPES.includes(mime)) {
-        throw new Error('Ese formato no se puede subir. Elige una foto JPG, PNG o WebP (las fotos HEIC del iPhone no valen: haz una captura o cambia el formato en Ajustes).');
+        throw new Error('Ese formato no se puede subir. Elige una foto JPG, PNG o WebP, o un vídeo MP4/WebM de hasta 6 segundos (las fotos HEIC del iPhone no valen: haz una captura o cambia el formato en Ajustes).');
     }
     if (!file.size) throw new Error('Esa foto parece vacía o dañada. Elige otra.');
     if (file.size > MAX_ORIGINAL_PHOTO_BYTES) {
