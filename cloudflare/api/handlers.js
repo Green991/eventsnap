@@ -185,12 +185,27 @@ export function createHandlers(deps) {
     return snap.data().count || 0;
   }
 
-  async function sumSizeMB(query) {
-    const snap = await query
-      .aggregate({ total: aggregateSum('sizeMB') })
-      .get();
-    const total = Number(snap.data().total);
-    return Number.isFinite(total) ? total : 0;
+  // Filtered SUM aggregations over the photos collection group need a
+  // composite index (mediaProvider + sizeMB) that does not exist yet and
+  // Firestore answers 400. Scan in pages instead: exact totals, no index.
+  async function storageTotals(photos) {
+    const totals = { total: 0, firebase: 0, r2: 0 };
+    let cursor = null;
+    for (;;) {
+      let query = photos.limit(500);
+      if (cursor) query = query.startAfter(cursor);
+      const snap = await query.get();
+      for (const doc of snap.docs) {
+        const data = doc.data() || {};
+        const size = Number(data.sizeMB);
+        if (!Number.isFinite(size) || size <= 0) continue;
+        totals.total += size;
+        if (data.mediaProvider === 'firebase') totals.firebase += size;
+        else if (data.mediaProvider === 'r2') totals.r2 += size;
+      }
+      if (snap.docs.length < 500) return totals;
+      cursor = snap.docs[snap.docs.length - 1];
+    }
   }
 
   // ---- redeemInvitation ----------------------------------------------------
@@ -281,9 +296,7 @@ export function createHandlers(deps) {
         videos,
         pendingMedia,
         hiddenMedia,
-        storageTotal,
-        storageFirebase,
-        storageR2,
+        storage,
         activeInvitations,
       ] = await Promise.all([
         labeled('users', countOf(users)),
@@ -297,9 +310,7 @@ export function createHandlers(deps) {
         labeled('videos', countOf(photos.where('type', '==', 'video'))),
         labeled('pendingMedia', countOf(photos.where('status', '==', 'pending'))),
         labeled('hiddenMedia', countOf(photos.where('status', '==', 'hidden'))),
-        labeled('storageTotal', sumSizeMB(photos)),
-        labeled('storageFirebase', sumSizeMB(photos.where('mediaProvider', '==', 'firebase'))),
-        labeled('storageR2', sumSizeMB(photos.where('mediaProvider', '==', 'r2'))),
+        labeled('storage', storageTotals(photos)),
         labeled('activeInvitations', countOf(
           db
             .collection('invitation_codes')
@@ -318,11 +329,11 @@ export function createHandlers(deps) {
           media,
           images: photoCount + imageCount,
           videos,
-          storageMB: roundMB(storageTotal),
+          storageMB: roundMB(storage.total),
           storageByProvider: {
-            firebase: roundMB(storageFirebase),
-            r2: roundMB(storageR2),
-            unknown: roundMB(Math.max(0, storageTotal - storageFirebase - storageR2)),
+            firebase: roundMB(storage.firebase),
+            r2: roundMB(storage.r2),
+            unknown: roundMB(Math.max(0, storage.total - storage.firebase - storage.r2)),
           },
           pendingMedia,
           hiddenMedia,
