@@ -94,3 +94,17 @@ body { background: var(--color-surface-muted, #ece4d2); }
     -webkit-print-color-adjust: exact; print-color-adjust: exact;
   }
 }
+
+/* Cartel: todo dentro del marco (2026-12-20) */
+.poster-frame { justify-content: space-between; gap: .4rem; }
+.poster-qr-box { width: min(58%, 20rem); margin: .2rem 0 .4rem; flex: none; }
+.poster.size-a5 .poster-qr-box { width: min(56%, 15rem); }
+.poster-title { font-size: clamp(1.6rem, 5.5vw, 2.6rem); }
+.poster-headline { font-size: clamp(1.2rem, 4vw, 1.8rem); margin: .1em 0 .3em; }
+.poster-steps { font-size: clamp(.92rem, 3vw, 1.1rem); }
+.poster-steps li { margin: .3em 0; }
+.poster-url { padding-top: .6em; }
+@media print {
+  .poster-qr-box { width: min(52%, 95mm); }
+  .poster.size-a5 .poster-qr-box { width: min(52%, 68mm); }
+}
