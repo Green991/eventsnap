@@ -1193,6 +1193,11 @@ async function signIn() {
   signInError.classList.add('hidden');
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  if (DIAG) {
+    diag('signInWithRedirect (diag): inicio');
+    await signInWithRedirect(auth, provider);
+    return;
+  }
   try {
     diag('signInWithPopup: inicio');
     const cred = await signInWithPopup(auth, provider);
