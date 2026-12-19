@@ -224,6 +224,10 @@ service cloud.firestore {
 
     // Invitation codes are never readable or writable from a client. They
     // must be validated and consumed by a trusted backend.
+    match /album_pins/{eventId} {
+      allow read, write: if false;
+    }
+
     match /invitation_codes/{codeId} {
       allow read, write: if false;
     }

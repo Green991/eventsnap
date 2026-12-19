@@ -5,6 +5,7 @@ import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getD
 import { isValidSlug, normalizeSlug, resolveSafeMediaUrl, sanitizeEventName, sanitizeUploaderName } from './security.js';
 import { renderQrToImage } from './qr-local.js';
 import { diag, diagError } from './diag.js';
+import { callBackend } from './api-client.js';
 
 // UI Elements
 const loadingSection = document.getElementById('loadingSection');
@@ -1378,6 +1379,40 @@ moderationSelect?.addEventListener('change', async () => {
             : 'No se pudo guardar; se ha restaurado el ajuste anterior.';
     }
     moderationSelect.disabled = false;
+});
+
+
+// Álbum compartido con PIN
+const albumPinInput = document.getElementById('albumPinInput');
+const albumStatus = document.getElementById('albumStatus');
+async function setAlbum(enabled) {
+  if (!currentEvent || !currentUser) return;
+  const pin = albumPinInput?.value.trim() || '';
+  if (enabled && !/^\d{4,8}$/.test(pin)) {
+    if (albumStatus) albumStatus.textContent = 'Escribe un PIN de 4 a 8 dígitos.';
+    return;
+  }
+  if (albumStatus) albumStatus.textContent = 'Guardando…';
+  try {
+    await callBackend('albumSetPin', { eventId: currentEvent.id, enabled, pin }, currentUser);
+    currentEvent.album_enabled = enabled;
+    diag(`albumSetPin OK enabled=${enabled}`);
+    if (albumStatus) albumStatus.textContent = enabled
+      ? `Álbum activado: ${location.origin}/album/${currentEvent.slug} · PIN ${pin}`
+      : 'Álbum desactivado: el enlace ya no funciona.';
+  } catch (err) {
+    diagError('albumSetPin', err);
+    if (albumStatus) albumStatus.textContent = err?.message || 'No se pudo guardar.';
+  }
+}
+document.getElementById('albumEnableBtn')?.addEventListener('click', () => setAlbum(true));
+document.getElementById('albumDisableBtn')?.addEventListener('click', () => setAlbum(false));
+document.getElementById('albumShareBtn')?.addEventListener('click', async () => {
+  if (!currentEvent) return;
+  const pin = albumPinInput?.value.trim() || '';
+  const text = `Álbum de ${currentEvent.name}: ${location.origin}/album/${currentEvent.slug} · PIN: ${pin}`;
+  try { await navigator.clipboard.writeText(text); if (albumStatus) albumStatus.textContent = 'Enlace + PIN copiados.'; }
+  catch { if (albumStatus) albumStatus.textContent = text; }
 });
 
 galleryUploadsSelect?.addEventListener('change', async () => {

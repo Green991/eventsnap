@@ -224,6 +224,20 @@
               <p id="galleryUploadsStatus" class="status-line" aria-live="polite"></p>
             </div>
 
+
+            <div class="settings-block field">
+              <h3>Álbum compartido con PIN</h3>
+              <p class="hint">Comparte el álbum después del evento con familia y amigos: enlace con miniaturas protegido por un PIN que tú eliges. No es el Live Wall.</p>
+              <label for="albumPinInput">PIN (4-8 dígitos)</label>
+              <input id="albumPinInput" class="input-field" inputmode="numeric" pattern="[0-9]{4,8}" maxlength="8" placeholder="Ej. 2026">
+              <div class="btn-row spaced">
+                <button id="albumEnableBtn" type="button" class="btn btn-primary btn-compact">Activar álbum</button>
+                <button id="albumDisableBtn" type="button" class="btn btn-ghost btn-compact">Desactivar</button>
+                <button id="albumShareBtn" type="button" class="btn btn-ghost btn-compact">Copiar enlace + PIN</button>
+              </div>
+              <p id="albumStatus" class="status-line" aria-live="polite"></p>
+            </div>
+
             <div class="settings-block">
               <h3>Estado del evento</h3>
               <p class="hint">Si cierras o archivas el evento, los invitados ya no podrán subir archivos y el muro mostrará un aviso. Podrás reabrirlo cuando quieras; no se borra nada.</p>

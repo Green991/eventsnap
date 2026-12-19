@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Álbum del evento · EventSnap</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/favicon.svg">
+<link rel="stylesheet" href="/css/design-system.css">
+<link rel="stylesheet" href="/css/app-pages.css">
+</head>
+<body>
+<main class="container" style="max-width:64rem;margin:0 auto;padding:1.5rem 1rem 3rem">
+  <h1 id="albumTitle" class="title">Álbum del evento</h1>
+  <section id="pinGate" class="card" style="max-width:24rem;margin:2rem auto;padding:1.5rem">
+    <p>Introduce el PIN que te ha dado el anfitrión para ver las fotos.</p>
+    <form id="pinForm">
+      <label for="pinInput">PIN</label>
+      <input id="pinInput" class="input-field" inputmode="numeric" autocomplete="one-time-code"
+             pattern="[0-9]{4,8}" maxlength="8" required style="letter-spacing:.4em;text-align:center;font-size:1.4rem">
+      <button type="submit" class="btn btn-primary" style="width:100%;margin-top:1rem">Ver el álbum</button>
+      <p id="pinError" role="alert" style="color:#b3261e;min-height:1.2em"></p>
+    </form>
+  </section>
+  <section id="albumGrid" class="hidden" aria-label="Fotos del evento"
+           style="display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:.5rem;margin-top:1.5rem"></section>
+  <p id="albumEmpty" class="hidden">Todavía no hay fotos visibles en este álbum.</p>
+</main>
+<div id="lightbox" class="hidden" role="dialog" aria-label="Foto en grande"
+     style="position:fixed;inset:0;background:rgba(0,0,0,.92);display:flex;align-items:center;justify-content:center;z-index:50">
+  <button id="lightboxClose" aria-label="Cerrar" style="position:absolute;top:1rem;right:1rem;font-size:1.6rem;background:none;border:none;color:#fff">✕</button>
+  <div id="lightboxContent" style="max-width:94vw;max-height:90vh"></div>
+</div>
+<script type="module" src="/js/diag.js"></script>
+<script type="module" src="/js/album.js"></script>
+</body>
+</html>
