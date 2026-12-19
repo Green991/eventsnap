@@ -1168,7 +1168,15 @@ async function handleUser(user) {
   }
   showGate('loading');
   try {
-    const token = await user.getIdTokenResult();
+    let token = await user.getIdTokenResult();
+    if (token.claims?.admin !== true) {
+      // First-run bootstrap: if this account is the configured owner, the
+      // backend grants the admin claim once; then refresh the token.
+      try {
+        await callBackend('bootstrapAdmin', {}, user);
+        token = await user.getIdTokenResult(true);
+      } catch { /* not the bootstrap owner: fall through to denied */ }
+    }
     if (token.claims?.admin !== true) {
       $('deniedMessage').textContent =
         `La cuenta ${user.email || ''} no tiene permiso de administración de EventSnap. `

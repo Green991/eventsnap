@@ -175,3 +175,50 @@ test('scheduled jobs default to dry-run and dispatch by cron', async () => {
   const unknown = await runScheduled(makeEnv(), '0 0 * * *', overrides);
   assert.equal(unknown.skipped, true);
 });
+
+test('bootstrapAdmin only grants to the configured verified owner email', async () => {
+  const db = new FakeFirestore({});
+  const granted = [];
+  const overrides = makeOverrides(db, {
+    'owner-token': {
+      uid: 'owner1',
+      token: { email: 'Owner@Example.com', email_verified: true },
+    },
+    'other-token': {
+      uid: 'host1',
+      token: { email: 'ana@example.com', email_verified: true },
+    },
+  });
+  overrides.authAdmin = {
+    async lookupUser() { return { customClaims: { plan: 'beta' } }; },
+    async setCustomClaims(uid, claims) { granted.push({ uid, claims }); },
+    async updateUser() {},
+    async revokeRefreshTokens() {},
+  };
+
+  const deniedNoVar = await handleRequest(
+    apiRequest('/api/bootstrapAdmin', { token: 'owner-token' }),
+    makeEnv(),
+    overrides
+  );
+  assert.equal(deniedNoVar.status, 403);
+
+  const env = makeEnv({ BOOTSTRAP_ADMIN_EMAIL: 'owner@example.com' });
+  const deniedOther = await handleRequest(
+    apiRequest('/api/bootstrapAdmin', { token: 'other-token' }),
+    env,
+    overrides
+  );
+  assert.equal(deniedOther.status, 403);
+  assert.equal(granted.length, 0);
+
+  const ok = await handleRequest(
+    apiRequest('/api/bootstrapAdmin', { token: 'owner-token' }),
+    env,
+    overrides
+  );
+  assert.equal(ok.status, 200);
+  assert.deepEqual(granted, [
+    { uid: 'owner1', claims: { plan: 'beta', admin: true } },
+  ]);
+});

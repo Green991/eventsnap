@@ -37,6 +37,7 @@ import { createJobs } from './api/jobs.js';
 const MAX_JSON_BYTES = 16 * 1024;
 
 export const ENDPOINTS = [
+  'bootstrapAdmin',
   'redeemInvitation',
   'adminGetSummary',
   'adminListUsers',
@@ -289,6 +290,31 @@ export async function handleRequest(request, env, overrides = {}) {
       return jsonResponse(origin, 400, {
         error: { code: 'invalid-argument', message: 'Solicitud no válida.' },
       });
+    }
+
+    if (endpoint === 'bootstrapAdmin') {
+      // One-time owner bootstrap without local tooling: only works while
+      // BOOTSTRAP_ADMIN_EMAIL is set on the Worker and the signed-in,
+      // verified Google account matches it exactly. Remove the var after
+      // first use; with it unset this endpoint always denies.
+      const bootstrapEmail = String(env.BOOTSTRAP_ADMIN_EMAIL || '')
+        .trim().toLowerCase();
+      const tokenEmail = String(auth.token?.email || '').trim().toLowerCase();
+      if (!bootstrapEmail || !tokenEmail || tokenEmail !== bootstrapEmail
+          || auth.token?.email_verified !== true) {
+        return jsonResponse(origin, 403, {
+          error: {
+            code: 'permission-denied',
+            message: 'Esta cuenta no puede activar la administración.',
+          },
+        });
+      }
+      const existing = await deps.authAdmin.lookupUser({ uid: auth.uid });
+      await deps.authAdmin.setCustomClaims(auth.uid, {
+        ...(existing?.customClaims || {}),
+        admin: true,
+      });
+      return jsonResponse(origin, 200, { ok: true, admin: true });
     }
 
     const handlers = createHandlers(deps);
