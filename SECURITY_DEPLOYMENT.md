@@ -144,10 +144,13 @@ aprobar/ocultar/destacar, borrado en lote y cartel.
 1. Confirmar binding R2 `EVENTSNAP_MEDIA_BUCKET`.
 2. Configurar `ALLOWED_ORIGINS` con orígenes exactos de producción y preview
    necesarios. No usar `*`.
-3. Confirmar `PUBLIC_MEDIA_BASE_URL` y fijar ese host exacto en
-   `isR2MediaUrl()` y en `connect-src` de la CSP antes de desplegar. La
-   allowlist temporal `*.r2.dev` aceptaría también buckets de terceros con
-   la misma ruta, así que no debe quedarse en producción.
+3. Host público de medios verificado en Cloudflare el 2026-12-19:
+   `pub-d6461de8cfb4446bb0d361a142cfed74.r2.dev` (bucket
+   `eventsnap-media`, binding `EVENTSNAP_MEDIA_BUCKET`, variables
+   `ALLOWED_ORIGINS`/`PUBLIC_MEDIA_BASE_URL` y secreto
+   `UPLOAD_SIGNING_SECRET` presentes por nombre). Ese host exacto ya está
+   fijado en `isR2MediaUrl()` y en `connect-src` de la CSP; si cambia
+   `PUBLIC_MEDIA_BASE_URL`, actualizar ambos antes de desplegar.
 4. Configurar `FIREBASE_PROJECT_ID` con el ID real del proyecto.
 5. Rotar `UPLOAD_SIGNING_SECRET` si ha podido exponerse y usar al menos 32
    caracteres aleatorios.

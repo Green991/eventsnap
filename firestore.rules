@@ -134,9 +134,8 @@ service cloud.firestore {
     }
 
     function isR2MediaUrl(url, path) {
-      // Add the exact production custom-media host here before deployment if
-      // PUBLIC_MEDIA_BASE_URL is neither an r2.dev subdomain nor this Worker.
-      return url.matches('^https://[a-z0-9-]+\\.r2\\.dev/' + path + '$')
+      // Exact production media host, verified in Cloudflare on 2026-12-19.
+      return url.matches('^https://pub-d6461de8cfb4446bb0d361a142cfed74\\.r2\\.dev/' + path + '$')
         || url.matches(
           '^https://eventsnapr2\\.eventsnap-contacto\\.workers\\.dev/'
           + path + '$'
