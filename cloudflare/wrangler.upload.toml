@@ -13,3 +13,5 @@ FIREBASE_PROJECT_ID = "eventsnap-fefcc"
 [[r2_buckets]]
 binding = "EVENTSNAP_MEDIA_BUCKET"
 bucket_name = "eventsnap-media"
+
+# Primer despliegue vía Workers Builds: 2026-12-19.
