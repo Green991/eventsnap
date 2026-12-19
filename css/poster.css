@@ -108,3 +108,16 @@ body { background: var(--color-surface-muted, #ece4d2); }
   .poster-qr-box { width: min(52%, 95mm); }
   .poster.size-a5 .poster-qr-box { width: min(52%, 68mm); }
 }
+
+/* Cartel móvil: encaje real verificado (2026-12-20) */
+@media (max-width: 48rem) {
+  .poster { padding: 3%; }
+  .poster-frame { padding: 5% 6%; }
+  .poster-qr-box { width: 46%; padding: 3%; }
+  .poster-title { font-size: 1.55rem; }
+  .poster-date { font-size: .95rem; margin-bottom: .3em; }
+  .poster-headline { font-size: 1.12rem; }
+  .poster-steps { font-size: .9rem; line-height: 1.35; }
+  .poster-url { font-size: .78rem; }
+  .poster-brand { font-size: .75rem; }
+}
