@@ -1201,8 +1201,10 @@ async function signIn() {
   signInError.classList.add('hidden');
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  if (DIAG) {
-    diag('signInWithRedirect (diag): inicio');
+  // Popup sign-in gets stuck in some mobile browsers (Brave): redirect
+  // there, popup on desktop.
+  if (DIAG || window.matchMedia('(pointer: coarse)').matches) {
+    diag('signInWithRedirect: inicio');
     await signInWithRedirect(auth, provider);
     return;
   }

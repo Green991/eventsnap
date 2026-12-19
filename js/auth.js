@@ -190,6 +190,11 @@ async function redeemAccessCode(event) {
 async function loginWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
+  // Popup gets stuck in some mobile browsers: redirect there.
+  if (window.matchMedia('(pointer: coarse)').matches) {
+    await signInWithRedirect(auth, provider);
+    return;
+  }
   try {
     await signInWithPopup(auth, provider);
     // onAuthStateChanged decide: panel, invitación o cuenta suspendida.
