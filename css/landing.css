@@ -251,3 +251,5 @@ section[id] { scroll-margin-top: 5.5rem; }
 
 .hero-photo { width: 100%; border-radius: 1.25rem; margin-top: var(--space-4); box-shadow: var(--shadow-md); aspect-ratio: 4/3; object-fit: cover; }
 .wall-photo img { width: 100%; border-radius: 1.25rem; box-shadow: var(--shadow-md); aspect-ratio: 4/3; object-fit: cover; }
+
+.use-card__photo { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
