@@ -18,15 +18,20 @@
     <p class="album-sub">Las fotos y vídeos capturados por los invitados en el momento.</p>
   </header>
   <section id="pinGate" class="card pin-card">
-    <p>Introduce el PIN que te ha dado el anfitrión para ver las fotos.</p>
+    <p class="pin-hint">Introduce el PIN que te ha dado el anfitrión.</p>
     <form id="pinForm">
-      <label for="pinInput">PIN</label>
-      <input id="pinInput" class="input-field pin-input" inputmode="numeric" autocomplete="one-time-code"
-             pattern="[0-9]{4,8}" maxlength="8" required>
+      <div class="otp" id="otpBoxes" aria-label="PIN">
+        <input class="otp-box" inputmode="numeric" maxlength="1" autocomplete="one-time-code">
+        <input class="otp-box" inputmode="numeric" maxlength="1">
+        <input class="otp-box" inputmode="numeric" maxlength="1">
+        <input class="otp-box" inputmode="numeric" maxlength="1">
+      </div>
+      <input id="pinInput" type="hidden">
       <button type="submit" class="btn btn-primary pin-submit">Ver el álbum</button>
       <p id="pinError" class="pin-error" role="alert"></p>
     </form>
   </section>
+  <p id="albumCount" class="album-count hidden"></p>
   <section id="albumGrid" class="album-grid hidden" aria-label="Fotos del evento"
           ></section>
   <p id="albumEmpty" class="hidden">Todavía no hay fotos visibles en este álbum.</p>
@@ -34,7 +39,11 @@
 <div id="lightbox" class="lightbox hidden" role="dialog" aria-label="Foto en grande"
     >
   <button id="lightboxClose" class="lightbox-close" aria-label="Cerrar">✕</button>
+  <span id="lightboxCounter" class="lightbox-counter"></span>
+  <button id="lightboxPrev" class="lightbox-nav lightbox-prev" aria-label="Anterior">‹</button>
   <div id="lightboxContent" class="lightbox-content"></div>
+  <button id="lightboxNext" class="lightbox-nav lightbox-next" aria-label="Siguiente">›</button>
+  <p id="lightboxCaption" class="lightbox-caption"></p>
 </div>
 <script type="module" src="/js/diag.js"></script>
 <script type="module" src="/js/album.js"></script>

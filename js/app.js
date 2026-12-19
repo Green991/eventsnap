@@ -66,10 +66,10 @@ const VIDEO_MAX_WIDTH = 1280;
 const VIDEO_MAX_HEIGHT = 720;
 const VIDEO_BITRATE = 850_000;
 const AUDIO_BITRATE = 96_000;
-let takeBtnDefault = ['📸', 'Hacer foto'];
-let videoBtnDefault = ['🎥', 'Abrir cámara vídeo'];
-let startRecordBtnDefault = ['🔴', 'Empezar grabación'];
-let switchCameraBtnDefault = ['🔄', 'Cambiar a frontal'];
+let takeBtnDefault = ['', 'Hacer foto'];
+let videoBtnDefault = ['', 'Grabar vídeo'];
+let startRecordBtnDefault = ['', 'Empezar grabación'];
+let switchCameraBtnDefault = ['', 'Cambiar a frontal'];
 // R2 es el único almacén de medios nuevos: Firebase Storage exigiría el
 // plan de pago Blaze para el bucket existente y el coste debe ser cero.
 const MEDIA_PROVIDER_R2 = 'r2';
@@ -123,7 +123,7 @@ async function init() {
         if (galleryHint) {
             galleryHint.textContent = galleryAllowed
                 ? 'Puedes elegir hasta 20 fotos o vídeos cortos (máx. 6 s) de una vez.'
-                : 'Haz la foto o graba el vídeo en el momento: así todo queda espontáneo 📸';
+                : 'Haz la foto o graba el vídeo en el momento: así todo queda espontáneo';
         }
         diag('invitado: galería permitida', { galleryAllowed });
 
@@ -140,7 +140,7 @@ async function init() {
         // La fecha es informativa: un evento que aún no ha empezado NO se bloquea.
         const dateLabel = formatEventDate(currentEventData?.event_date);
         if (dateLabel && eventMeta) {
-            eventMeta.textContent = `📅 ${dateLabel}`;
+            eventMeta.textContent = dateLabel;
             eventMeta.classList.remove('hidden');
         }
         if (isModerationApproval(currentEventData)) {
@@ -178,16 +178,16 @@ function applyTheme(eventData) {
             strongName,
             document.createTextNode(' 💪')
         );
-        takeBtnDefault = ['📸', 'FOTO RÁPIDA'];
-        videoBtnDefault = ['🎥', 'ABRIR CÁMARA VÍDEO'];
-        startRecordBtnDefault = ['🔴', 'EMPEZAR GRABACIÓN'];
-        switchCameraBtnDefault = ['🔄', 'CAMBIAR A FRONTAL'];
+        takeBtnDefault = ['', 'FOTO RÁPIDA'];
+        videoBtnDefault = ['', 'ABRIR CÁMARA VÍDEO'];
+        startRecordBtnDefault = ['', 'EMPEZAR GRABACIÓN'];
+        switchCameraBtnDefault = ['', 'CAMBIAR A FRONTAL'];
     } else {
         document.body.classList.add('bubbles');
-        takeBtnDefault = ['📸', 'Hacer foto'];
-        videoBtnDefault = ['🎥', 'Abrir cámara vídeo'];
-        startRecordBtnDefault = ['🔴', 'Empezar grabación'];
-        switchCameraBtnDefault = ['🔄', 'Cambiar a frontal'];
+        takeBtnDefault = ['', 'Hacer foto'];
+        videoBtnDefault = ['', 'Grabar vídeo'];
+        startRecordBtnDefault = ['', 'Empezar grabación'];
+        switchCameraBtnDefault = ['', 'Cambiar a frontal'];
     }
 
     setButtonLabel(takeBtn, ...takeBtnDefault);
@@ -225,7 +225,7 @@ function showClosedState(eventStatus, eventData) {
         ? 'El evento terminó y su álbum ya no está disponible. ¡Gracias por haber formado parte!'
         : 'El anfitrión ha cerrado la subida de fotos. Tus fotos ya enviadas quedan en su álbum. ¡Gracias por participar!';
     const dateLabel = formatEventDate(eventData?.event_date);
-    if (closedEventMeta) closedEventMeta.textContent = dateLabel ? `📅 ${dateLabel}` : '';
+    if (closedEventMeta) closedEventMeta.textContent = dateLabel ? dateLabel : '';
     closedBlock?.classList.remove('hidden');
 }
 
@@ -798,7 +798,7 @@ function setRecordingUI(recording) {
         if (videoBtn) videoBtn.disabled = true;
         if (startRecordBtn) {
             startRecordBtn.disabled = false;
-            setButtonLabel(startRecordBtn, '⏹️', 'Detener grabación');
+            setButtonLabel(startRecordBtn, '', 'Detener grabación');
         }
         if (switchCameraBtn) {
             switchCameraBtn.disabled = true;
@@ -814,10 +814,10 @@ function setVideoActionButtons(mode) {
     if (videoBtn) {
         if (mode === 'opening') {
             videoBtn.disabled = true;
-            setButtonLabel(videoBtn, '⏳', 'Abriendo cámara...');
+            setButtonLabel(videoBtn, '', 'Abriendo cámara...');
         } else if (mode === 'ready') {
             videoBtn.disabled = false;
-            setButtonLabel(videoBtn, '🎥', 'Reabrir cámara');
+            setButtonLabel(videoBtn, '', 'Reabrir cámara');
         } else {
             videoBtn.disabled = false;
             setButtonLabel(videoBtn, ...videoBtnDefault);
@@ -830,7 +830,7 @@ function setVideoActionButtons(mode) {
             setButtonLabel(startRecordBtn, ...startRecordBtnDefault);
         } else if (mode === 'recording') {
             startRecordBtn.disabled = false;
-            setButtonLabel(startRecordBtn, '⏹️', 'Detener grabación');
+            setButtonLabel(startRecordBtn, '', 'Detener grabación');
         } else {
             startRecordBtn.disabled = true;
             setButtonLabel(startRecordBtn, ...startRecordBtnDefault);
@@ -852,7 +852,7 @@ function updateSwitchCameraButtonText() {
 
     const target = currentFacingMode === 'environment' ? 'frontal' : 'trasera';
     const uppercase = (switchCameraBtnDefault?.[1] || '').toUpperCase().includes('CAMBIAR');
-    setButtonLabel(switchCameraBtn, '🔄', uppercase ? `CAMBIAR A ${target.toUpperCase()}` : `Cambiar a ${target}`);
+    setButtonLabel(switchCameraBtn, '', uppercase ? `CAMBIAR A ${target.toUpperCase()}` : `Cambiar a ${target}`);
 }
 
 // Compression Utility

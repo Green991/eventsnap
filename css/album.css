@@ -20,3 +20,22 @@
 .album-eyebrow { text-transform: uppercase; letter-spacing: .18em; font-size: .72rem; font-weight: 700; color: var(--gold-text, #8a6d1f); margin: 0 0 .4rem; }
 .album-title { font-family: var(--font-serif, Georgia, serif); font-size: clamp(2rem, 7vw, 3.2rem); line-height: 1.1; margin: 0; color: var(--ink, #211d16); }
 .album-sub { color: var(--muted, #6b6252); margin: .6rem auto 0; max-width: 28rem; }
+.pin-card { border-radius: 1.25rem; box-shadow: 0 14px 40px rgba(60,45,10,.14); text-align: center; }
+.pin-hint { color: var(--muted,#6b6252); }
+.otp { display: flex; gap: .6rem; justify-content: center; margin: 1.2rem 0; }
+.otp-box { width: 3.4rem; height: 4rem; text-align: center; font-size: 1.6rem; font-weight: 700; border: 1.5px solid var(--line,#e3d9c2); border-radius: 1rem; background: #fff; }
+.otp-box:focus { border-color: var(--gold-text,#8a6d1f); outline: 3px solid rgba(184,134,11,.3); }
+.pin-submit { border-radius: 1rem; min-height: 56px; font-size: 1.05rem; box-shadow: 0 8px 22px rgba(124,92,14,.25); }
+.album-count { text-align: center; color: var(--muted,#6b6252); font-size: .9rem; margin: .5rem 0 0; }
+.album-count.hidden { display: none; }
+.album-grid { gap: 3px; }
+.thumb-btn { border-radius: 4px; }
+.thumb-btn:active { transform: scale(.98); }
+.thumb-badge { inset: auto .4rem .4rem auto; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: rgba(0,0,0,.55); font-size: .8rem; }
+.lightbox { background: rgba(0,0,0,.96); animation: lb-fade .18s ease; }
+@keyframes lb-fade { from { opacity: 0; } to { opacity: 1; } }
+.lightbox-close { width: 2.8rem; height: 2.8rem; border-radius: 50%; background: rgba(255,255,255,.14); }
+.lightbox-counter { position: absolute; top: 1.4rem; left: 1.2rem; color: #fff; font-weight: 600; }
+.lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 2.8rem; height: 2.8rem; border-radius: 50%; border: none; background: rgba(255,255,255,.14); color: #fff; font-size: 1.6rem; cursor: pointer; z-index: 51; }
+.lightbox-prev { left: .8rem; } .lightbox-next { right: .8rem; }
+.lightbox-caption { position: absolute; bottom: 1.2rem; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.85); margin: 0; }
