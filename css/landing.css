@@ -238,3 +238,13 @@
   font-size: var(--text-lg); letter-spacing: .12em; text-transform: uppercase;
   text-align: center;
 }
+
+/* Revisión 2026-12-19: móvil */
+section[id] { scroll-margin-top: 5.5rem; }
+.hero__copy .lead { max-width: 36rem; overflow-wrap: break-word; }
+@media (max-width: 40rem) {
+  .hero__ctas { flex-direction: column; align-self: stretch; width: 100%; }
+  .hero__ctas .btn { width: 100%; justify-content: center; }
+  .final-cta .hero__ctas { align-items: stretch; }
+  .hero__audiences { justify-content: flex-start; }
+}
