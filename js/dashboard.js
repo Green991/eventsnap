@@ -675,6 +675,7 @@ function createPhotoCard(photoId, photo, eventId) {
         btn.textContent = label;
         btn.setAttribute('aria-label', ariaLabel);
         if (danger) btn.className = 'danger-btn';
+        if (label === 'Aprobar') btn.className = 'approve-btn';
         btn.addEventListener('click', () => handler(btn));
         actions.appendChild(btn);
         return btn;

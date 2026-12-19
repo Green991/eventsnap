@@ -428,3 +428,31 @@ body.wall-page :focus-visible { outline-color: #e9cf7a; }
 .privacy-mini { font-size: .78rem; color: var(--muted, #6b6252); text-align: center; margin-top: .75rem; }
 .privacy-details { display: inline; }
 .privacy-details summary { display: inline; cursor: pointer; text-decoration: underline; }
+
+/* Panel sensación de app (2026-12-19) */
+html, body.dashboard-page { overflow-x: hidden; }
+.dash-header { gap: .5rem; padding: .6rem .9rem; }
+.dash-brand { flex: 1 1 auto; gap: .6rem; }
+#eventSelector { flex: 1 1 auto; min-width: 0; max-width: 11rem; text-overflow: ellipsis; }
+.dash-header-actions { flex: none; gap: .4rem; }
+.dash-main { padding: 1rem .9rem 6rem; box-sizing: border-box; }
+.dash-card { border: none; border-radius: 1.25rem; box-shadow: 0 10px 32px rgba(60,45,10,.12); max-width: 100%; box-sizing: border-box; overflow: hidden; }
+.dash-welcome h2 { font-size: 1.35rem; }
+.share-grid, .dash-grid { min-width: 0; }
+.share-grid * { min-width: 0; }
+a, .link-url, code { overflow-wrap: anywhere; }
+.mobile-nav { justify-content: space-between; }
+.mobile-nav-link, .mobile-nav button { flex: 1 1 0; min-width: 0; }
+.mobile-nav-create { flex: none; width: 3rem; height: 3rem; }
+.masonry-grid { columns: 2; column-gap: .6rem; }
+@media (min-width: 40rem) { .masonry-grid { columns: 3; } }
+@media (min-width: 72rem) { .masonry-grid { columns: 4; } }
+.masonry-item { margin-bottom: .6rem; }
+.photo-card { border: none; border-radius: .9rem; box-shadow: 0 6px 18px rgba(60,45,10,.12); }
+.photo-meta { font-size: .85rem; }
+.media-actions button { min-height: 40px; border-radius: 999px; }
+.media-actions .approve-btn { background: var(--es-primary); color: var(--es-on-primary); border-color: transparent; font-weight: 700; }
+.filter-row, .gallery-filters { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: .45rem; padding-bottom: .4rem; scrollbar-width: none; }
+.settings-block select, .settings-block input[type="date"] { border-radius: .9rem; min-height: 52px; }
+#closeEventBtn, #archiveEventBtn { color: #8c1d12; border-color: #e5a49c; }
+.btn:active, .filter-btn:active, .media-actions button:active { transform: scale(.98); }
