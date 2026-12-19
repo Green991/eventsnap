@@ -450,9 +450,51 @@ takeBtn.addEventListener('click', () => {
     cameraInput.click();
 });
 
+const camOverlay = document.getElementById('camOverlay');
+const camView = document.getElementById('camView');
+const camRecord = document.getElementById('camRecord');
+const camTimer = document.getElementById('camTimer');
+const camProgressBar = document.getElementById('camProgressBar');
+const camControls = document.getElementById('camControls');
+const camReview = document.getElementById('camReview');
+let camTimerInterval = null;
+
+function closeCamOverlay() {
+    camOverlay?.classList.add('hidden');
+    if (camTimerInterval) { clearInterval(camTimerInterval); camTimerInterval = null; }
+    if (camView) { camView.srcObject = null; camView.removeAttribute('src'); camView.controls = false; }
+}
+document.getElementById('camClose')?.addEventListener('click', () => {
+    if (isRecording) stopVideoRecording();
+    cleanupRecorderState(); isVideoPreviewReady = false; closeCamOverlay();
+    diag('camara: cerrada por el invitado');
+});
+document.getElementById('camSwitch')?.addEventListener('click', async () => {
+    if (isRecording) return;
+    const next = currentFacingMode === 'environment' ? 'user' : 'environment';
+    await openVideoCameraPreview({ facingMode: next, switching: true });
+});
+camRecord?.addEventListener('click', async () => {
+    if (isRecording) { stopVideoRecording(); return; }
+    await startVideoRecording();
+});
+document.getElementById('camRepeat')?.addEventListener('click', async () => {
+    camReview?.classList.add('hidden'); camControls?.classList.remove('hidden');
+    if (camView) { camView.controls = false; camView.removeAttribute('src'); }
+    await openVideoCameraPreview();
+});
+document.getElementById('camUse')?.addEventListener('click', () => {
+    closeCamOverlay(); diag('camara: video aceptado, enviando');
+    sendBtn.click();
+});
+
 videoBtn?.addEventListener('click', async () => {
     if (isRecording) return;
+    camOverlay?.classList.remove('hidden');
+    camReview?.classList.add('hidden'); camControls?.classList.remove('hidden');
+    diag('camara: abriendo visor');
     await openVideoCameraPreview();
+    if (!isVideoPreviewReady) closeCamOverlay();
 });
 
 startRecordBtn?.addEventListener('click', async () => {
@@ -626,6 +668,17 @@ async function openVideoCameraPreview(options = {}) {
                 };
 
                 setVideoPreview(videoFile);
+                if (camView) {
+                    camView.srcObject = null;
+                    camView.src = URL.createObjectURL(videoFile);
+                    camView.controls = true; camView.muted = false; camView.loop = true;
+                    camView.play().catch(() => {});
+                }
+                camTimer?.classList.add('hidden');
+                if (camProgressBar) camProgressBar.style.width = '0';
+                camControls?.classList.add('hidden');
+                camReview?.classList.remove('hidden');
+                diag('camara: vista previa lista');
                 sendBtn.classList.remove('hidden');
                 postCaptureActions?.classList.remove('hidden');
                 setStatusMessage(statusDiv, `Vídeo ${currentRecordingHasAudio ? 'con' : 'sin'} audio listo (${safeDuration.toFixed(1)}s). Puedes enviarlo.`, 'success');
@@ -650,7 +703,8 @@ async function openVideoCameraPreview(options = {}) {
         previewVideo.setAttribute('playsinline', 'true');
         previewVideo.setAttribute('webkit-playsinline', 'true');
         previewVideo.srcObject = recorderStream;
-        previewWrap.classList.remove('hidden');
+        if (camView) { camView.controls = false; camView.muted = true; camView.srcObject = recorderStream; camView.play().catch(() => {}); }
+        previewWrap.classList.add('hidden');
 
         const tryStartLivePreview = () => {
             return previewVideo.play().catch((previewError) => {
@@ -696,6 +750,17 @@ async function startVideoRecording() {
 
     mediaRecorder.start();
     isRecording = true;
+    diag('camara: grabando');
+    camRecord?.classList.add('recording');
+    camTimer?.classList.remove('hidden');
+    try { navigator.vibrate?.(40); } catch {}
+    const startedAt = Date.now();
+    if (camTimerInterval) clearInterval(camTimerInterval);
+    camTimerInterval = setInterval(() => {
+        const elapsed = Math.min(MAX_VIDEO_DURATION_SEC, (Date.now() - startedAt) / 1000);
+        if (camTimer) camTimer.textContent = `0:0${Math.floor(elapsed)} / 0:06`;
+        if (camProgressBar) camProgressBar.style.width = `${(elapsed / MAX_VIDEO_DURATION_SEC) * 100}%`;
+    }, 100);
     setRecordingUI(true);
     setStatusMessage(statusDiv, `Grabando vídeo ${currentRecordingHasAudio ? 'con' : 'sin'} audio... máximo 6 segundos.`);
 
@@ -718,6 +783,10 @@ function stopVideoRecording() {
 
     isRecording = false;
     setRecordingUI(false);
+    camRecord?.classList.remove('recording');
+    if (camTimerInterval) { clearInterval(camTimerInterval); camTimerInterval = null; }
+    try { navigator.vibrate?.(40); } catch {}
+    diag('camara: grabacion detenida');
     statusDiv.textContent = 'Procesando vídeo...';
 }
 
