@@ -15,6 +15,49 @@ import { safeMediaUrl } from './security.js';
 // `admin === true` para mostrar la interfaz. Render siempre con
 // DOM/textContent: ningún dato se interpola como HTML.
 
+
+/* Diagnóstico temporal (?diag=1): traza visible y persistente entre
+   redirecciones para depurar el acceso sin adivinar. */
+const DIAG = new URLSearchParams(window.location.search).has('diag');
+let diagLog = null;
+function diag(message, detail) {
+  if (!DIAG) return;
+  const line = `${new Date().toISOString().slice(11, 19)} ${message}`
+    + (detail !== undefined ? ` :: ${typeof detail === 'string' ? detail : JSON.stringify(detail)}` : '');
+  try {
+    const prev = sessionStorage.getItem('eventsnap-diag') || '';
+    sessionStorage.setItem('eventsnap-diag', `${prev}${line}\n`);
+  } catch { /* sin almacenamiento */ }
+  if (diagLog) diagLog.textContent = sessionStorage.getItem('eventsnap-diag') || line;
+}
+function diagError(label, error) {
+  diag(label, {
+    code: error?.code || null,
+    message: error?.message || String(error),
+    server: error?.customData?._tokenResponse?.error?.message || null,
+    email: error?.customData?.email || null,
+  });
+}
+if (DIAG) {
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;inset:auto 0 0 0;max-height:45vh;overflow:auto;'
+    + 'background:#111;color:#7f7;font:11px monospace;padding:8px;z-index:9999;white-space:pre-wrap';
+  diagLog = document.createElement('pre');
+  diagLog.style.cssText = 'margin:0;white-space:pre-wrap;word-break:break-all';
+  const copy = document.createElement('button');
+  copy.textContent = 'Copiar traza';
+  copy.addEventListener('click', () => navigator.clipboard?.writeText(diagLog.textContent));
+  const clear = document.createElement('button');
+  clear.textContent = 'Limpiar';
+  clear.addEventListener('click', () => { sessionStorage.removeItem('eventsnap-diag'); diagLog.textContent = ''; });
+  box.append(copy, clear, diagLog);
+  document.body.append(box);
+  diagLog.textContent = sessionStorage.getItem('eventsnap-diag') || '';
+  window.addEventListener('error', (e) => diag('window.error', e.message));
+  window.addEventListener('unhandledrejection', (e) => diagError('unhandledrejection', e.reason));
+  diag('carga', { href: window.location.href, ua: navigator.userAgent.slice(0, 80) });
+}
+
 const PAGE_LIMIT = 25;
 const $ = (id) => document.getElementById(id);
 
@@ -1151,13 +1194,17 @@ async function signIn() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
-    await signInWithPopup(auth, provider);
+    diag('signInWithPopup: inicio');
+    const cred = await signInWithPopup(auth, provider);
+    diag('signInWithPopup: OK', { email: cred.user?.email });
   } catch (error) {
+    diagError('signInWithPopup: error', error);
     if (error?.code === 'auth/popup-closed-by-user'
         || error?.code === 'auth/cancelled-popup-request') return;
     // Popup bloqueado o no disponible (navegadores internos, etc.):
     // reintenta con redirección completa, que no necesita popup.
     try {
+      diag('signInWithRedirect: inicio');
       await signInWithRedirect(auth, provider);
       return;
     } catch { /* sigue al error visible */ }
@@ -1169,6 +1216,7 @@ async function signIn() {
 }
 
 async function handleUser(user) {
+  diag('onAuthStateChanged', { email: user?.email || null });
   if (!user) {
     shellReady = false;
     showGate('signIn');
@@ -1181,9 +1229,11 @@ async function handleUser(user) {
       // First-run bootstrap: if this account is the configured owner, the
       // backend grants the admin claim once; then refresh the token.
       try {
+        diag('bootstrapAdmin: inicio');
         await callBackend('bootstrapAdmin', {}, user);
+        diag('bootstrapAdmin: OK');
         token = await user.getIdTokenResult(true);
-      } catch { /* not the bootstrap owner: fall through to denied */ }
+      } catch (e) { diagError('bootstrapAdmin: error', e); }
     }
     if (token.claims?.admin !== true) {
       $('deniedMessage').textContent =
@@ -1215,7 +1265,10 @@ async function handleUser(user) {
 $('adminSignInBtn').addEventListener('click', signIn);
 $('deniedSignOutBtn').addEventListener('click', () => signOut(auth));
 $('adminSignOutBtn').addEventListener('click', () => signOut(auth));
-getRedirectResult(auth).catch((error) => {
+getRedirectResult(auth).then((cred) => {
+  diag('getRedirectResult', { email: cred?.user?.email || null });
+}).catch((error) => {
+  diagError('getRedirectResult: error', error);
   console.error('Redirect login failed', error);
   signInError.textContent = 'No se pudo completar el acceso con Google. '
     + `Inténtalo de nuevo. (${error?.code || 'sin código'}: `
