@@ -2,27 +2,29 @@
 /**
  * Grants or revokes the EventSnap owner role (`admin: true` custom claim).
  *
- * This is a one-time bootstrap / break-glass tool run by the project owner
- * with their own service-account credentials. No credential lives in the
- * repo: point GOOGLE_APPLICATION_CREDENTIALS at a service-account key file
- * kept outside the repository, or run it where Application Default
- * Credentials are already configured.
+ * One-time bootstrap / break-glass tool run by the project owner with a
+ * service-account key kept OUTSIDE the repo. It talks to the Identity
+ * Toolkit REST API directly (accounts:lookup + accounts:update
+ * customAttributes) with a service-account OAuth token — no firebase-admin
+ * install, no Cloud Functions, no Blaze. Creating the service account and
+ * its key is free on Firebase Spark (see docs/backend.md).
  *
- * Usage (from the repo root, after `npm --prefix functions install`):
+ * Usage (from the repo root, Node >= 18):
  *   GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json \
  *     node scripts/set-admin-claim.mjs --email owner@example.com --grant --yes
  *   GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json \
  *     node scripts/set-admin-claim.mjs --uid <firebase-uid> --revoke --yes
  *
- * The target user must sign out/in (or force-refresh their ID token) before
- * the new claim takes effect. Existing custom claims are preserved.
+ * Existing custom claims are preserved. The target user must sign out/in
+ * (or force-refresh their ID token) before the new claim takes effect.
  */
-import { createRequire } from 'node:module';
+import { readFile } from 'node:fs/promises';
 
-// Resolve firebase-admin from functions/ so the root package stays clean.
-const requireFromFunctions = createRequire(
-  new URL('../functions/package.json', import.meta.url)
-);
+import {
+  createAccessTokenProvider,
+  parseServiceAccount,
+} from '../cloudflare/api/google-auth.js';
+import { createIdentityClient } from '../cloudflare/api/identity.js';
 
 function parseArgs(argv) {
   const args = { grant: false, revoke: false, yes: false, email: null, uid: null };
@@ -65,27 +67,37 @@ if (!process.env.GOOGLE_APPLICATION_CREDENTIALS) {
   process.exit(2);
 }
 
-let admin;
+let keyJson;
 try {
-  admin = requireFromFunctions('firebase-admin');
+  keyJson = await readFile(process.env.GOOGLE_APPLICATION_CREDENTIALS, 'utf8');
 } catch {
+  console.error('Could not read the service-account key file.');
+  process.exit(2);
+}
+const serviceAccount = parseServiceAccount({
+  FIREBASE_SERVICE_ACCOUNT_JSON: keyJson,
+  FIREBASE_PROJECT_ID: process.env.FIREBASE_PROJECT_ID || '',
+});
+if (!serviceAccount) {
   console.error(
-    'firebase-admin is not installed. Run `npm --prefix functions install` first.'
+    'The key file is not a valid service-account JSON for this project.'
   );
   process.exit(2);
 }
 
-admin.initializeApp();
+const identity = createIdentityClient({
+  projectId: serviceAccount.projectId,
+  getAccessToken: createAccessTokenProvider(serviceAccount),
+});
 
-const user = args.email
-  ? await admin.auth().getUserByEmail(args.email)
-  : await admin.auth().getUser(args.uid);
-
+const user = await identity.lookupUser(
+  args.email ? { email: args.email } : { uid: args.uid }
+);
 const claims = { ...(user.customClaims || {}) };
 if (args.grant) claims.admin = true;
 else delete claims.admin;
 
-await admin.auth().setCustomUserClaims(user.uid, claims);
+await identity.setCustomClaims(user.uid, claims);
 console.log(
   `${args.grant ? 'Granted' : 'Revoked'} admin claim for uid=${user.uid}` +
     (user.email ? ` email=${user.email}` : '') +

@@ -1,278 +1,199 @@
-# EventSnap — Backend (Fase 2+3)
+# EventSnap — Backend gratuito (Cloudflare Worker API)
 
-Backend de registro por invitación, panel del dueño y trabajos programados.
-Stack sin cambios: Firebase Auth/Firestore/Storage + Cloudflare R2 + Vercel.
-Cloud Functions v2 (Node 20, Admin SDK) en `functions/`, región
-**`europe-west1`** — el cliente web debe llamar con
-`getFunctions(app, 'europe-west1')`.
+Backend de registro por invitación, panel del dueño y trabajos programados,
+sin coste: **Firebase Spark** (Auth + Firestore) + **Cloudflare Workers y
+R2 en plan gratuito** + **Vercel Hobby**. El backend anterior en Cloud
+Functions exigía el plan de pago Blaze; fue retirado (`functions/` ya no
+existe) porque el requisito del dueño es coste cero total, sin método de
+pago en ningún servicio.
 
-> **Plan Blaze obligatorio.** Cloud Functions (y Secret Manager / Cloud
-> Scheduler) exige el plan de pago Blaze de Firebase. No se ha activado
-> nada: activarlo es decisión del dueño, con presupuesto y alertas de gasto
-> configurados antes del primer despliegue. El coste esperado a escala beta
-> es bajo (invocaciones puntuales + 2 jobs diarios), pero Blaze no tiene
-> techo duro de gasto: el riesgo es un bucle/abuso que dispare invocaciones
-> o lecturas. Mitigaciones ya en código: `maxInstances: 10`, límites de
-> página/escaneo en listas y jobs, agregaciones `count()`/`sum()` en vez de
-> escanear colecciones para el resumen. Queda pendiente App Check para las
-> callables (ver bloqueantes).
+- Worker API: `cloudflare/api-worker.js` (+ módulos en `cloudflare/api/`),
+  nombre `eventsnap-api`, URL por defecto
+  `https://eventsnap-api.eventsnap-contacto.workers.dev`.
+- Worker de subidas existente: `cloudflare/r2-sign-upload-worker.js`
+  (`eventsnapr2`), sin cambios de contrato.
+- Cliente: `js/api-client.js` (`callBackend`), sin SDK de Firebase
+  Functions ni de Firebase Storage.
 
-## Modelo de seguridad
+## Cómo funciona
 
-- **Rol dueño = custom claim `admin: true`**, verificado en servidor en
-  *toda* callable `admin*` (`requireAdmin`). Las reglas de Firestore **no**
-  dan al claim acceso directo a datos: `invitation_codes`, `audit_log` y
-  `deletion_queue` están denegados a clientes, admin incluido. Todo pasa
-  por callables.
-- **Registro solo por invitación validada en servidor.** Sin código válido
-  no se crea `users/{uid}` y las reglas siguen impidiendo crear eventos sin
-  perfil. Los anfitriones existentes siguen entrando; `redeemInvitation`
-  con perfil ya creado devuelve `alreadyHost` sin consumir el código.
-- **Códigos**: 160 bits de entropía, formato `XXXX-…` (8 grupos de 4).
-  En Firestore solo existe el **hash SHA-256 del código normalizado como id
-  del documento**; el código en claro solo aparece en la respuesta de
-  `adminCreateInvitation`. Caducidad, usos máximos, revocación y canje
-  atómico por transacción (incrementa usos + crea perfil). Errores
-  genéricos idénticos para código inexistente/caducado/agotado/revocado/
-  malformado: no se filtra si un código existe.
-  - *Pepper opcional*: si `INVITATION_CODE_PEPPER` está en el entorno de la
-    función, se mezcla en el hash. Con códigos de 160 bits no es necesario;
-    si se usa, hay que fijarlo **antes** de crear el primer código y no
-    rotarlo sin migración (los códigos existentes dejarían de coincidir).
-- **Auditoría**: toda mutación admin con éxito, y los intentos denegados/
-  fallidos de llamantes autenticados, se escriben en `audit_log`
-  (actor, acción, objetivo, detalles saneados, resultado). Nunca se guardan
-  códigos en claro ni secretos. La escritura de auditoría es *best effort*
-  tras la mutación (si falla, se registra en logs pero no se convierte una
-  acción completada en error del cliente; p. ej. no se pierde un código
-  recién creado).
-- **Validación estricta**: payloads con claves desconocidas se rechazan;
-  ids, enums, rangos y longitudes se validan en servidor; los errores al
-  cliente son genéricos, sin detalle interno.
-- **Anfitrión suspendido** (`users.suspended`): Auth deshabilitado +
-  refresh tokens revocados al suspender; las reglas impiden que cree/edite
-  eventos o modere medios, y que los invitados suban a sus eventos
-  (Firestore + Storage, una lectura extra por subida). **Pendiente fuera de
-  este ámbito**: el Worker R2 (`cloudflare/`) debe espejar la comprobación
-  de suspensión al firmar/completar subidas; hasta entonces un invitado
-  podría subir el objeto a R2 pero el metadato en Firestore sería rechazado
-  (objeto huérfano, no visible). La suspensión no oculta el álbum ya
-  existente: para eso el admin cierra/archiva el evento u oculta medios.
+- **Autenticación**: el cliente envía su Firebase ID token
+  (`Authorization: Bearer …`). El Worker lo verifica con WebCrypto contra
+  el JWKS de Google (firma RS256, `aud`/`iss`/`exp`/`iat`/`sub`). El rol
+  dueño es el custom claim `admin: true`, verificado en servidor en todo
+  endpoint `admin*`. Las reglas de Firestore no dan al claim acceso
+  directo: `invitation_codes`, `audit_log` y `deletion_queue` siguen
+  denegados a clientes.
+- **Datos**: Firestore vía REST con una **cuenta de servicio** (JWT RS256
+  → OAuth, scopes `datastore` + `identitytoolkit`). Las reglas de
+  seguridad no aplican a la cuenta de servicio; por eso cada handler
+  re-verifica auth/claim y valida el payload antes de tocar datos.
+  Transacciones REST (`beginTransaction`/`commit`, reintento ante
+  contención) para canje de invitación, creación de códigos, borrado de
+  medios y cola de borrado.
+- **Usuarios Auth** (deshabilitar al suspender, revocar refresh tokens,
+  claims): Identity Toolkit REST (`accounts:update`/`accounts:lookup`).
+- **Medios**: R2 es el único almacén de medios nuevos (fotos y vídeos,
+  también en eventos legacy). El borrado admin/retención usa el binding
+  `EVENTSNAP_MEDIA_BUCKET` al mismo bucket `eventsnap-media`, sin claves
+  S3. Los medios legacy de Firebase Storage solo se leen; su borrado se
+  encola en `deletion_queue` (`legacy_storage_queued`) para gestión
+  manual, nunca se finge. `storage.rules` rechaza objetos nuevos.
+- **Cron gratuito** (UTC): `0 3 * * *` retención, `30 3 * * *`
+  cuota/backfill. **Dry-run por defecto**: con `JOBS_DRY_RUN` distinto de
+  `"false"` los jobs solo cuentan y registran, sin mutar nada.
+- **CORS** con orígenes exactos (`ALLOWED_ORIGINS`, sin comodines),
+  errores genéricos `{error:{code,message}}` y rate limiting básico en
+  memoria por isolate (canje: 10/10 min por usuario; admin: 180/min),
+  con binding opcional `API_RATE_LIMITER` si la cuenta lo ofrece.
+- Sin secreto de cuenta de servicio configurado, la API responde `503
+  unavailable` y el panel muestra su aviso honesto, sin datos falsos.
 
-## Contrato callable
+## Contrato de endpoints
 
-Todas exigen Auth. Las `admin*` exigen además claim `admin: true`.
-Fechas devueltas como ISO 8601 o `null`. Errores `HttpsError` con códigos
-estándar (`unauthenticated`, `permission-denied`, `invalid-argument`,
-`not-found`, `failed-precondition`, `internal`) y mensajes en español.
+`POST /api/<nombre>` con ID token y payload JSON. Nombres, payloads,
+resultados y códigos de error idénticos al contrato anterior:
+`redeemInvitation`, `adminGetSummary`, `adminListUsers`,
+`adminListEvents`, `adminListMedia`, `adminSetUserQuota`,
+`adminSetUserSuspended`, `adminSetEventStatus`, `adminSetMediaStatus`,
+`adminDeleteMedia`, `adminCreateInvitation`, `adminRevokeInvitation`,
+`adminListInvitations`, `adminListAudit`. `GET /health` → `{ok:true}`.
 
-### `redeemInvitation {code}` → `{ok:true, created, alreadyHost?}`
+Códigos: `invalid-argument` 400, `unauthenticated` 401,
+`permission-denied` 403, `not-found` 404, `failed-precondition` 409,
+`resource-exhausted` 429, `unavailable` 503, `internal` 500. Mensajes en
+español, sin detalle interno. Códigos de invitación: 160 bits, en
+Firestore solo el hash SHA-256 como id del documento; errores genéricos
+idénticos para código inexistente/caducado/agotado/revocado/malformado.
+Auditoría de mutaciones admin y de intentos denegados/fallidos de
+llamantes autenticados, sin códigos ni secretos.
 
-Crea el perfil host: `email`, `emailLower`, `role:'host'`, `plan:'beta'`,
-`plan_storage_limit:200`, `storage_used:0`, `suspended:false`,
-`event_active_id:null`, `invitedByCodeId` (hash), `createdAt`.
+## Trabajos programados
 
-### `adminGetSummary {}`
+- `retentionCleanup` (diario 03:00 UTC): reintenta `deletion_queue`
+  (≤25/run) y borra medios expirados (≤50/run escaneando ≤500 con
+  cursor), saltando los ya encolados. Idempotente.
+- `quotaReconcile` (diario 03:30 UTC): recalcula `storage_used` desde
+  metadatos reales y rellena campos legacy (`emailLower`, `nameLower`,
+  `uploaderLower`, defaults, `media_provider:'r2'`). Acotado: ≤1000
+  usuarios, ≤1000 eventos, ≤5000 medios, ≤1000 escrituras/run en lotes
+  de 100. Si el escaneo se trunca, no sobrescribe `storage_used` con
+  sumas parciales.
+- Sin triggers de creación (eso era Cloud Functions): los campos
+  `*Lower` de documentos nuevos los rellena el job diario, así que la
+  búsqueda por prefijo puede tardar hasta un día en ver un evento/medio
+  recién creado. Las mutaciones admin también rellenan `nameLower`/
+  `uploaderLower` al tocar el documento.
 
-`{users, suspendedUsers, events, activeEvents, media, images, videos,
-storageMB, storageByProvider:{firebase,r2,unknown}, pendingMedia,
-hiddenMedia, activeInvitations, generatedAt}`.
-Usa `count()` y agregaciones `sum(sizeMB)`; `unknown` = total − firebase −
-r2 (medios legacy sin proveedor). `activeEvents` se deriva
-(total − cerrados − archivados) para contar eventos legacy sin `status`.
-`images` cuenta `type:'photo'` + legacy `'image'`.
+## Límites gratuitos y qué pasa al superarlos
 
-### Listas paginadas
+Cifras orientativas de los planes gratuitos; **verificar en consola al
+desplegar**, pueden cambiar:
 
-`{items, nextCursor}`; `limit` 1–100 (def. 25); `cursor` opaco (devuelto
-tal cual por el cliente; internamente lleva la ruta del último doc, porque
-en `collectionGroup` el id solo no es único). Búsqueda por prefijo sobre
-campos `*Lower` (ver backfill). Orden: fecha de creación descendente, o
-alfabético por el campo buscado cuando hay `query`.
+| Servicio | Límite gratuito orientativo | Al superarlo |
+|---|---|---|
+| Cloudflare Workers | ~100k peticiones/día, cron incluido | Error/pausa hasta el día siguiente |
+| Cloudflare R2 | ~10 GB almacenados | Subidas rechazadas |
+| Firestore Spark | ~50k lecturas, ~20k escrituras, ~20k borrados/día; ~1 GiB | Errores de cuota hasta el reinicio diario |
+| Firebase Auth (Spark) | Uso normal incluido | — |
+| Vercel Hobby | Uso personal/equipo pequeño | Pausa del despliegue |
 
-- `adminListUsers {query?, cursor?, limit?}` → items
-  `{uid,email,role,plan,planStorageLimitMB,storageUsedMB,suspended,createdAt}`.
-  `query` = prefijo de `emailLower`.
-- `adminListEvents {query?, status?, cursor?, limit?}` → items
-  `{id,name,slug,ownerUid,status,theme,eventDate,mediaProvider,createdAt}`.
-  `query` con forma de slug (con guiones) busca por `slug`; el resto por
-  prefijo de `nameLower`. `status`: `active|closed|archived` (los legacy
-  sin `status` solo aparecen tras el backfill de `quotaReconcile`).
-- `adminListMedia {query?, status?, eventId?, cursor?, limit?}` → items
-  `{id,eventId,eventName,url,type,status,featured,uploader,sizeMB,
-  mediaProvider,path,createdAt,expiresAt}` vía `collectionGroup('photos')`
-  (o subcolección si hay `eventId`). `type` es el almacenado:
-  `'photo'|'video'` (legacy `'image'` se devuelve tal cual). `query` =
-  prefijo de `uploaderLower`. `mediaProvider:'unknown'` si falta/otro.
-- `adminListInvitations {cursor?, limit?}` → items
-  `{id,label,maxUses,usedCount,expiresAt,revoked,createdAt,createdBy}`.
-  `id` es solo un **prefijo de 12 caracteres del hash**;
-  `adminRevokeInvitation` acepta ese prefijo o el id completo devuelto al
-  crear (si el prefijo fuera ambiguo, error `failed-precondition`).
-- `adminListAudit {cursor?, limit?}` → items
-  `{id,action,actorUid,actorEmail,targetType,targetId,details,createdAt}`.
-
-### Mutaciones admin
-
-- `adminSetUserQuota {uid, planStorageLimitMB, plan?}` — rango
-  0–102400 MB; `plan` texto corto `[a-z0-9_-]` (se guarda en minúsculas).
-  Escribe `plan_storage_limit` (+ `plan` si viene).
-- `adminSetUserSuspended {uid, suspended, reason?}` — actualiza
-  `users.suspended/suspendedAt/suspendedBy/suspensionReason`, deshabilita o
-  habilita en Auth y revoca refresh tokens al suspender. Impide
-  auto-suspensión del admin que llama. Idempotente.
-- `adminSetEventStatus {eventId, status}` — `active|closed|archived`.
-- `adminSetMediaStatus {eventId, photoId, status}` —
-  `visible|hidden|pending`. Un medio `deletionPending` no puede pasar a
-  visible/pending.
-- `adminDeleteMedia {eventId, photoId}` →
-  `{ok, objectDeleted, queued}`. Borra el objeto (Storage si
-  `firebase`; R2 por API S3 con firma SigV4 si los secretos están
-  configurados) y después el metadato, ajustando `storage_used` del dueño
-  sin bajar de 0, en transacción. Si el objeto no se puede borrar (R2 sin
-  configurar, proveedor desconocido, ruta no segura, error del proveedor):
-  **no** borra el metadato; lo marca `hidden` + `deletionPending` y crea un
-  doc determinista en `deletion_queue` (`queued:true`). El job diario
-  reintenta la cola. Solo se borran rutas con la forma exacta de subida
-  `event_photos/{eventId}/{timestamp}-{uuid}.{jpg|mp4|webm|mov}`.
-- `adminCreateInvitation {maxUses, expiresInDays, label?}` →
-  `{id, code, maxUses, expiresAt}`. `maxUses` 1–1000, `expiresInDays`
-  1–365, `label` ≤80. El código en claro solo va en esta respuesta.
-- `adminRevokeInvitation {id}` — id completo o prefijo de la lista.
-  Idempotente.
-
-## Trabajos programados (`onSchedule`, Europe/Madrid)
-
-- `retentionCleanup` (diario 03:00): reintenta `deletion_queue`
-  (≤100/run) y borra medios con `expiresAt` pasado (objeto + metadato,
-  misma lógica que `adminDeleteMedia`), ≤200 borrados/run escaneando
-  ≤2000, saltando los ya encolados para que una cola atascada no bloquee
-  expiraciones nuevas. Idempotente.
-- `quotaReconcile` (diario 03:30): recalcula `storage_used` de cada
-  anfitrión desde los metadatos reales y rellena campos por defecto/
-  búsqueda que falten: `emailLower`, `nameLower`, `uploaderLower`,
-  `suspended:false`, `plan:'beta'`, `role:'host'`,
-  `plan_storage_limit:200` si inválido, `status`/`moderation_mode`/
-  `featured` legacy, y `createdAt`/`created_at` si falta (marcado con
-  `createdAtBackfilled:true`). Acotado: ≤10000 usuarios, ≤10000 eventos,
-  ≤50000 medios escaneados y ≤5000 escrituras/run (prioridad: usuarios →
-  eventos → medios); si hay más, los siguientes runs convergen.
-- **Dry-run**: con `FUNCTIONS_DRY_RUN=true` en el entorno, ambos jobs solo
-  cuentan y registran; no mutan nada (ni auditoría). Pensado para el primer
-  despliegue: desplegar en dry-run, revisar logs, luego desactivar.
-- Triggers `onDocumentCreated` de eventos/fotos mantienen `nameLower`/
-  `uploaderLower` (y defaults de evento) al día sin esperar al job diario.
-  Coste: una escritura extra por evento/foto creada.
-
-### Backfill y búsqueda
-
-Los campos `*Lower` no los escribe el cliente (las reglas exigen campos
-exactos). Los rellena el trigger al crear y `quotaReconcile` para lo
-existente. Hasta completar el primer reconcile, la búsqueda por prefijo y
-el filtro `status:'active'/'visible'` pueden no ver documentos legacy sin
-esos campos. Recomendado: ejecutar `quotaReconcile` una vez tras desplegar
-(consola de Cloud Scheduler → *Force run*) antes de anunciar el panel.
-
-## Datos nuevos / campos añadidos
-
-- `invitation_codes/{sha256}`: `label, maxUses, usedCount, active, revoked,
-  expiresAt, createdAt, createdBy, createdByEmail, lastRedeemedAt?,
-  revokedAt?, revokedBy?`. Sin código en claro.
-- `audit_log/{auto}`: `action, actorUid, actorEmail, targetType, targetId,
-  details, outcome, createdAt`.
-- `deletion_queue/{sha256(eventId/photoId)}`: `eventId, photoId, ownerUid,
-  path, provider, sizeMB, status:'pending'|'failed', reason,
-  lastErrorCode, attempts, createdAt, updatedAt`.
-- `users`: + `emailLower, plan, suspended, suspendedAt/By,
-  suspensionReason, invitedByCodeId, quotaUpdatedAt/By`.
-- `events`: + `nameLower, statusUpdatedAt/By`.
-- `photos`: + `uploaderLower, deletionPending, deletionQueuedAt,
-  statusUpdatedAt/By`.
-- Índices en `firestore.indexes.json` (collectionGroup `photos` por
-  estado/fecha/tipo/proveedor/uploader/expiración, eventos por
-  estado/fecha/nombre/slug, invitaciones activas, cola de borrado).
-  Desplegar índices **antes** que las funciones que los usan y esperar a
-  que estén `Enabled`.
+Sin método de pago en ningún sitio **no hay cobro posible**: superar un
+límite pausa o rechaza peticiones, no factura. Los lotes de los jobs y
+el rate limiting están dimensionados para quedar muy por debajo de esos
+límites a escala beta (hoy: 5 eventos, ~2 MB en R2). El resumen admin usa
+agregaciones `count`/`sum` en vez de escanear colecciones.
 
 ## Secretos y configuración (nombres, sin valores)
 
 | Nombre | Tipo | Uso |
 |---|---|---|
-| `R2_ACCESS_KEY_ID` | Secret Manager (`defineSecret`) | Borrado R2 SigV4 |
-| `R2_SECRET_ACCESS_KEY` | Secret Manager (`defineSecret`) | Borrado R2 SigV4 |
-| `R2_ACCOUNT_ID` | Param (`functions/.env`, no secreto) | Host R2 S3 |
-| `R2_BUCKET` | Param (`functions/.env`, no secreto) | Bucket R2 |
-| `INVITATION_CODE_PEPPER` | Entorno, opcional | Pepper del hash (ver arriba) |
-| `FUNCTIONS_DRY_RUN` | Entorno, opcional | `true` = jobs sin mutar |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Secreto del Worker API | Cuenta de servicio (Firestore REST + Identity Toolkit) |
+| `FIREBASE_CLIENT_EMAIL` + `FIREBASE_PRIVATE_KEY` | Secretos alternativos | Misma cuenta, campos separados |
+| `INVITATION_CODE_PEPPER` | Secreto opcional | Pepper del hash de códigos (fijar antes del primer código; no rotar sin migración) |
+| `ALLOWED_ORIGINS` | Var | Orígenes HTTPS exactos separados por comas |
+| `FIREBASE_PROJECT_ID` | Var | `eventsnap-fefcc` |
+| `JOBS_DRY_RUN` | Var | `"true"` por defecto; `"false"` activa los cron |
+| `EVENTSNAP_MEDIA_BUCKET` | Binding R2 | Bucket `eventsnap-media` |
+| `UPLOAD_SIGNING_SECRET` | Secreto del Worker de subidas | Firma de subidas (ya existe) |
 
-Los secretos R2 deben **crearse antes del primer despliegue**
-(`firebase functions:secrets:set R2_ACCESS_KEY_ID`, etc.), aunque sea con
-valores placeholder: si faltan o son inválidos, los borrados R2 se encolan
-en `deletion_queue` en vez de fallar. La clave R2 debe tener permiso de
-borrado sobre el bucket (token S3 de Cloudflare con *Object Read & Write*
-limitado a ese bucket). Confirmar también el host público R2 exacto
-(bloqueante heredado de Fase 0 para reglas/CSP).
+La cuenta de servicio es potente (lee/escribe Firestore y gestiona
+usuarios Auth saltándose las reglas): crear una **dedicada**, no usar la
+cuenta por defecto de Firebase (suele tener rol Editor). Mínimo
+privilegio orientativo en Google Cloud IAM, a verificar al crearla:
+`roles/datastore.user` para datos y `roles/firebaseauth.admin` para
+usuarios/claims; si algún endpoint falla por permisos, ajustar el rol
+más estrecho que lo resuelva y documentarlo. La clave vive solo como
+secreto del Worker (y, para el bootstrap, en un archivo local fuera del
+repo); rotarla = crear clave nueva, actualizar el secreto, borrar la
+antigua. Nunca en el repo, nunca en el chat.
 
-## Bootstrap del dueño (claim admin)
+## Bootstrap del dueño (claim admin, sin Blaze)
 
 ```bash
-npm --prefix functions install
-GOOGLE_APPLICATION_CREDENTIALS=/ruta/fuera/del/repo/key.json \
+GOOGLE_APPLICATION_CREDENTIALS=/ruta/fuera/del/repo/clave.json \
   node scripts/set-admin-claim.mjs --email <correo-del-dueño> --grant --yes
 ```
 
-`scripts/set-admin-claim.mjs` resuelve `firebase-admin` desde `functions/`
-(el `package.json` raíz no cambia), exige `--yes` explícito y credenciales
-del dueño fuera del repo, preserva otros claims y acepta `--uid` /
-`--revoke`. Tras asignarlo, el dueño debe cerrar sesión y volver a entrar
-(o forzar refresh del ID token) para que el claim aplique.
+Usa Identity Toolkit REST directamente (sin `firebase-admin`), preserva
+otros claims y acepta `--uid`/`--revoke`. Después, cerrar sesión y
+re-entrar para refrescar el ID token.
 
 ## Desarrollo y tests locales
 
 ```bash
-npm --prefix functions test   # node --test, sin credenciales ni Java
-npm test                      # suite raíz (cliente/worker/estática)
+npm test          # cliente + Worker API + estática, sin red ni credenciales
+npm run test:api  # solo tests del backend (handlers, jobs, REST, HTTP)
 ```
 
-La lógica vive en `functions/lib/` con dependencias inyectadas
-(`handlers.js`, `jobs.js`, `media-service.js`) y módulos puros
-(`invitations.js`, `validation.js`, `quota.js`, `sigv4.js`,
-`serialize.js`, `errors.js`); `functions/index.js` es solo el cableado con
-Admin SDK. Los tests usan un fake de Firestore en memoria
-(`functions/test/fake-firestore.mjs`).
+La lógica vive en `cloudflare/api/` con dependencias inyectadas; los
+tests usan un fake de Firestore en memoria y mocks de `fetch` para
+Firestore REST, OAuth, Identity Toolkit y JWKS.
 
-## Orden de despliegue sugerido (no ejecutado)
+## Orden de despliegue gratuito (no ejecutado)
 
-1. Aprobar Blaze + presupuesto/alertas. Crear secretos R2 y
-   `functions/.env` con `R2_ACCOUNT_ID`/`R2_BUCKET`.
-2. Desplegar índices y reglas (`firestore.indexes.json`,
-   `firestore.rules`, `storage.rules`) y esperar índices `Enabled`.
-   Coordinar con el orden de Fase 0/1 (backfill de slugs, Worker, host R2).
-   Verificar que todo anfitrión válido tiene `users/{uid}`: editar eventos
-   ahora exige perfil no suspendido.
-3. Desplegar funciones con `FUNCTIONS_DRY_RUN=true`; revisar logs de los
-   jobs; forzar un run de cada uno.
-4. Asignar claim admin al dueño (bootstrap) y re-login.
-5. Desactivar dry-run; forzar `quotaReconcile` (backfill) y comprobar
-   resumen/listas con la cuenta del dueño.
-6. Crear la primera invitación desde el panel y probar el registro con una
-   cuenta de prueba antes de abrirlo.
+1. **Cuenta de servicio** en Google Cloud/Firebase (gratis en Spark):
+   crear la dedicada con roles mínimos, generar clave JSON y guardarla
+   fuera del repo.
+2. **Secreto en el Worker**: `wrangler secret put
+   FIREBASE_SERVICE_ACCOUNT_JSON -c cloudflare/wrangler.api.toml`
+   (pegar el JSON en el prompt seguro de wrangler; nunca en el repo).
+   Ajustar `ALLOWED_ORIGINS` en `cloudflare/wrangler.api.toml` a
+   producción + preview aprobada.
+3. **Índices** Firestore (`firestore.indexes.json`) y esperar a que
+   estén `Enabled`.
+4. **Desplegar Worker API** con `JOBS_DRY_RUN="true"`:
+   `wrangler deploy -c cloudflare/wrangler.api.toml`. Comprobar
+   `GET /health` y un `adminGetSummary` denegado sin claim.
+5. **Bootstrap admin** con el script; re-login; verificar `/admin` con
+   la cuenta dueña y la pantalla de denegado con otra.
+6. **Reglas** Firestore/Storage nuevas en la misma ventana que el
+   frontend (medios nuevos R2-only; eventos nuevos `media_provider`
+   `r2`). Antes: respaldo y backfill de `slugs` (ver
+   `SECURITY_DEPLOYMENT.md`).
+7. **Frontend** en preview: landing, canje de código de prueba,
+   dashboard, invitado (foto/vídeo a R2), wall, cartel, `/admin`.
+8. **Activar cron**: revisar logs dry-run, poner `JOBS_DRY_RUN="false"`,
+   redesplegar el Worker y comprobar la primera ejecución real
+   (backfill + retención) y la auditoría.
+9. **Primera invitación** desde `/admin` → Códigos y prueba de registro
+   con una cuenta de prueba antes de abrirlo.
 
-Rollback: las funciones son aditivas; desactivar el registro = revocar
-invitaciones. Los jobs se pueden pausar en Cloud Scheduler. Las reglas
-nuevas solo endurecen (colecciones backend denegadas, suspensión); revertir
-reglas no expone datos del backend porque ningún cliente los escribió.
+Rollback: frontend a la versión anterior de Vercel; Worker API se puede
+pausar/borrar sin tocar datos (registro cerrado y `/admin` con aviso de
+no disponible); cron se detiene quitando los triggers o volviendo a
+dry-run; reglas a la versión anterior solo temporalmente. Los campos y
+colecciones del backend son aditivos.
 
-## Bloqueantes / decisiones para el coordinador
+## Pendiente / riesgos
 
-- **Blaze** sin activar (coste/riesgo arriba) y secretos R2 sin crear.
-- **Worker R2**: espejar suspensión del dueño al firmar/completar subidas;
-  confirmar host público R2 exacto en reglas/CSP (heredado Fase 0).
-- **App Check** en callables: no forzado (`enforceAppCheck` off) para no
-  romper el cliente actual; activarlo cuando el frontend lo soporte.
-- **Frontend**: `getFunctions(app,'europe-west1')`; flujo de registro llama
-  `redeemInvitation` tras Google Sign-In si no hay perfil; el panel admin
-  usa el contrato de arriba (revocar con el `id` parcial de la lista es
-  válido; `type` de medio es `'photo'|'video'`).
-- README raíz y `SECURITY_DEPLOYMENT.md` no se han tocado: integrarlos con
-  este documento.
+- Verificar en consola los límites gratuitos vigentes y los roles IAM
+  mínimos reales de la cuenta de servicio al crearla.
+- `ALLOWED_ORIGINS` del Worker de subidas y del API deben incluir el
+  dominio final cuando exista dominio propio; hoy producción es el
+  subdominio de Vercel.
+- Borrado de medios legacy de Firebase Storage: encolado manual hasta
+  que el bucket sea accesible o se migren los objetos a R2.
+- App Check no forzado; el rate limiting en memoria es por isolate
+  (best effort). PIN/URLs firmadas para privacidad real siguen
+  pendientes (ver `SECURITY_DEPLOYMENT.md`).

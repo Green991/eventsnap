@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.mjs functions/test/*.test.mjs && node tests/static-check.mjs",
-    "test:functions": "node --test functions/test/*.test.mjs"
+    "test": "node --test tests/*.test.mjs && node tests/static-check.mjs",
+    "test:api": "node --test tests/api-*.test.mjs"
   }
 }

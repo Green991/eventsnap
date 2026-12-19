@@ -9,11 +9,14 @@ rules_version = '2';
 //   is a custom domain. The patterns below intentionally do not accept an
 //   arbitrary external host.
 // - User/host creation, invitation validation, quota accounting, retention
-//   cleanup and admin operations run in the trusted backend (Cloud
-//   Functions + Admin SDK, see docs/backend.md). Clients cannot create
-//   users or edit role/plan/quota fields. The `admin: true` custom claim
+//   cleanup and admin operations run in the trusted backend (Cloudflare
+//   Worker API + Firestore REST with a service account, see
+//   docs/backend.md; free plan, no Blaze). Clients cannot create users or
+//   edit role/plan/quota fields. The `admin: true` custom claim
 //   deliberately grants NO direct data access in these rules: every admin
-//   action goes through a callable that re-verifies the claim server-side.
+//   action goes through an endpoint that re-verifies the claim server-side.
+// - New media is R2-only. Firebase Storage media is legacy read-only:
+//   guest creates with mediaProvider 'firebase' are rejected.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -81,7 +84,7 @@ service cloud.firestore {
         && validSlug(data.slug)
         && data.theme in ['wedding', 'gym']
         && data.owner_uid is string
-        && data.media_provider in ['firebase', 'r2']
+        && data.media_provider == 'r2'
         && data.wall_photo_duration_sec is int
         && data.wall_photo_duration_sec >= 3
         && data.wall_photo_duration_sec <= 15
@@ -119,18 +122,6 @@ service cloud.firestore {
           '^event_photos/' + eventId
           + '/[0-9]{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|mp4|webm|mov)$'
         );
-    }
-
-    function mediaFileName(path) {
-      return path.split('/')[2];
-    }
-
-    function isFirebaseMediaUrl(url, eventId, path) {
-      return url.matches(
-        '^https://firebasestorage\\.googleapis\\.com/v0/b/[^/]+/o/event_photos%2F'
-        + eventId + '%2F' + mediaFileName(path)
-        + '\\?alt=media(&token=[A-Za-z0-9._~%+-]+)?$'
-      );
     }
 
     function isR2MediaUrl(url, path) {
@@ -184,18 +175,8 @@ service cloud.firestore {
             && data.durationSec == null
             && data.mimeType == 'image/jpeg'
             && data.path.matches('.*\\.jpg$')
-            && (
-              (
-                data.mediaProvider == 'r2'
-                && event.media_provider == 'r2'
-                && isR2MediaUrl(data.url, data.path)
-              )
-              || (
-                data.mediaProvider == 'firebase'
-                && event.media_provider in ['firebase', 'r2']
-                && isFirebaseMediaUrl(data.url, eventId, data.path)
-              )
-            )
+            && data.mediaProvider == 'r2'
+            && isR2MediaUrl(data.url, data.path)
           )
           || (
             data.type == 'video'
@@ -241,7 +222,7 @@ service cloud.firestore {
 
     // Backend-only collections: audit trail and pending object deletions.
     // Not even the admin claim can read them directly; the admin panel goes
-    // through callables (adminListAudit) that verify the claim server-side.
+    // through the API Worker (adminListAudit) that verifies the claim.
     match /audit_log/{entryId} {
       allow read, write: if false;
     }
@@ -306,7 +287,7 @@ service cloud.firestore {
         && (!('theme' in request.resource.data)
           || request.resource.data.theme in ['wedding', 'gym'])
         && (!('media_provider' in request.resource.data)
-          || request.resource.data.media_provider in ['firebase', 'r2'])
+          || request.resource.data.media_provider == 'r2')
         && (!('wall_photo_duration_sec' in request.resource.data)
           || (request.resource.data.wall_photo_duration_sec is int
             && request.resource.data.wall_photo_duration_sec >= 3

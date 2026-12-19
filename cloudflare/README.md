@@ -39,11 +39,22 @@ Si `PUBLIC_MEDIA_BASE_URL` usa un dominio personalizado, hay que añadir ese
 host exacto a `isR2MediaUrl()` en `firestore.rules` y a `connect-src` en
 `vercel.json` antes de desplegar.
 
+## Worker API (backend gratuito)
+
+El Worker [`api-worker.js`](api-worker.js) (`eventsnap-api`, config en
+[`wrangler.api.toml`](wrangler.api.toml), sin secretos en el repo) sirve
+los endpoints `POST /api/redeemInvitation` y `POST /api/admin*` con
+Firebase ID token, y los Cron Triggers diarios de retención/cuota con
+dry-run por defecto. Usa el mismo binding R2 para borrar objetos y una
+cuenta de servicio de Firebase (secreto `FIREBASE_SERVICE_ACCOUNT_JSON`)
+para Firestore REST e Identity Toolkit. Contrato completo, límites
+gratuitos y orden de despliegue en [`../docs/backend.md`](../docs/backend.md).
+
 ## Retención
 
-Configurar lifecycle en R2 para eliminar el prefijo `event_photos/` a los 30
-días. Además hace falta un job servidor que limpie los metadatos expirados de
-Firestore y reconcilie cuotas; el Worker no hace esa limpieza.
+La retención de 30 días la ejecuta el cron `retentionCleanup` del Worker
+API (objeto R2 + metadato + cuota). Valorar lifecycle en R2 solo como red
+de seguridad para objetos huérfanos, coordinándolo con ese job.
 
 Consulta [`../SECURITY_DEPLOYMENT.md`](../SECURITY_DEPLOYMENT.md) para el orden
 de despliegue y rollback.

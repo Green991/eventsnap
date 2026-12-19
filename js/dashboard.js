@@ -4,7 +4,6 @@ import { onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/
 import { doc, getDoc, updateDoc, serverTimestamp, collection, query, where, getDocs, orderBy, onSnapshot, deleteDoc, writeBatch } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { isValidSlug, normalizeSlug, resolveSafeMediaUrl, sanitizeEventName, sanitizeUploaderName } from './security.js';
 import { renderQrToImage } from './qr-local.js';
-import { getStorage, ref, deleteObject } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
 
 // UI Elements
 const loadingSection = document.getElementById('loadingSection');
@@ -101,7 +100,7 @@ const WALL_DURATION_DEFAULT_SEC = 6;
 const WALL_DURATION_MIN_SEC = 3;
 const WALL_DURATION_MAX_SEC = 15;
 const MEDIA_PROVIDER_DEFAULT = 'r2';
-const MEDIA_PROVIDER_OPTIONS = ['firebase', 'r2'];
+const MEDIA_PROVIDER_OPTIONS = ['r2'];
 const R2_WORKER_BASE_URL = 'https://eventsnapr2.eventsnap-contacto.workers.dev';
 
 // Auth Guard & Init
@@ -298,7 +297,6 @@ function showEmptyDashboardView() {
 
 // JSZip is vendored locally and loaded by dashboard.html as window.JSZip.
 
-const storage = getStorage();
 const galleryGrid = document.getElementById('galleryGrid');
 const emptyGalleryMsg = document.getElementById('emptyGalleryMsg');
 const downloadAllBtn = document.getElementById('downloadAllBtn');
@@ -735,11 +733,13 @@ async function deleteMediaObject(photo, eventId) {
     if (mediaProvider === 'r2') {
         await deleteR2Object(photo.path, eventId);
     } else if (mediaProvider === 'firebase') {
-        try {
-            await deleteObject(ref(storage, photo.path));
-        } catch (storageError) {
-            if (storageError.code !== 'storage/object-not-found') throw storageError;
-        }
+        // Medio legacy en Firebase Storage: sin Blaze no se puede borrar
+        // el objeto desde aquí. No se borra el metadato (quedaría huérfano
+        // e invisible); el dueño puede encolarlo desde el panel admin y
+        // queda registrado para borrado manual.
+        const legacyError = new Error('Legacy Firebase Storage media');
+        legacyError.code = 'legacy-storage-media';
+        throw legacyError;
     } else {
         throw new Error('Unknown media provider');
     }
@@ -761,7 +761,12 @@ async function deletePhoto(photoId, photo, eventId) {
         showToast('Archivo borrado');
     } catch (error) {
         console.error('Error removing photo:', error);
-        showToast('No se pudo borrar el archivo. Inténtalo de nuevo.', true);
+        showToast(
+            error?.code === 'legacy-storage-media'
+                ? 'Es un archivo antiguo y su borrado queda pendiente de gestión manual.'
+                : 'No se pudo borrar el archivo. Inténtalo de nuevo.',
+            true
+        );
     }
 }
 

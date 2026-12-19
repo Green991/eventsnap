@@ -1,11 +1,7 @@
 import { db } from './firebase-config.js';
 import { resolveEventFromLocation, injectThemeStyles } from './event-loader.js';
-import { getStorage, ref, uploadBytesResumable, getDownloadURL } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-storage.js";
 import { serverTimestamp, addDoc, collection, Timestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
 import { buildMediaFileName, safeMediaUrl, sanitizeEventName, sanitizeUploaderName, setButtonLabel, setStatusMessage } from './security.js';
-
-// Init Storage
-const storage = getStorage();
 
 // UI Elements
 const loadingBlock = document.getElementById('loadingBlock');
@@ -61,7 +57,6 @@ let isRecording = false;
 let currentRecordingHasAudio = false;
 let isVideoPreviewReady = false;
 let currentFacingMode = 'environment'; // 'environment' | 'user'
-let currentMediaProvider = 'firebase';
 
 // Video Constraints (mobile-first)
 const MAX_VIDEO_DURATION_SEC = 6;
@@ -74,7 +69,8 @@ let takeBtnDefault = ['📸', 'Hacer foto'];
 let videoBtnDefault = ['🎥', 'Abrir cámara vídeo'];
 let startRecordBtnDefault = ['🔴', 'Empezar grabación'];
 let switchCameraBtnDefault = ['🔄', 'Cambiar a frontal'];
-const MEDIA_PROVIDER_FIREBASE = 'firebase';
+// R2 es el único almacén de medios nuevos: Firebase Storage exigiría el
+// plan de pago Blaze para el bucket existente y el coste debe ser cero.
 const MEDIA_PROVIDER_R2 = 'r2';
 const RETENTION_DAYS = 30;
 const RETENTION_MS = RETENTION_DAYS * 24 * 60 * 60 * 1000;
@@ -114,7 +110,6 @@ async function init() {
 
         currentEventId = resolved.eventId;
         currentEventData = resolved.eventData;
-        currentMediaProvider = normalizeMediaProvider(currentEventData?.media_provider);
 
         // Apply Theme
         applyTheme(currentEventData);
@@ -790,69 +785,10 @@ function compressImage(file) {
     });
 }
 
-function normalizeMediaProvider(rawProvider) {
-    const normalized = String(rawProvider || '').trim().toLowerCase();
-    return normalized === MEDIA_PROVIDER_R2 ? MEDIA_PROVIDER_R2 : MEDIA_PROVIDER_FIREBASE;
-}
-
-function buildRetentionExpiryTimestamp() {
-    return Timestamp.fromMillis(Date.now() + RETENTION_MS);
-}
-
 async function uploadMediaFile({ selectedFile, mediaType, eventId, onProgress }) {
-    const provider = normalizeMediaProvider(currentMediaProvider);
-
-    // Business rule: videos always go to R2 (never Firebase)
-    if (mediaType === 'video') {
-        return await uploadToR2Storage({ selectedFile, mediaType, eventId, onProgress });
-    }
-
-    if (provider === MEDIA_PROVIDER_R2) {
-        try {
-            return await uploadToR2Storage({ selectedFile, mediaType, eventId, onProgress });
-        } catch (r2Error) {
-            console.error('R2 upload failed. Falling back to Firebase Storage.', r2Error);
-            return uploadToFirebaseStorage({ selectedFile, mediaType, eventId, onProgress });
-        }
-    }
-
-    return uploadToFirebaseStorage({ selectedFile, mediaType, eventId, onProgress });
-}
-
-async function uploadToFirebaseStorage({ selectedFile, mediaType, eventId, onProgress }) {
-    const contentType = normalizedMimeType(selectedFile, mediaType);
-    if (!contentType) throw new Error('Formato de archivo no permitido.');
-    const ext = extensionFromMimeType(contentType, mediaType === 'video' ? 'webm' : 'jpg');
-    const fileName = buildMediaFileName(ext);
-    const storagePath = `event_photos/${eventId}/${fileName}`;
-
-    const storageRef = ref(storage, storagePath);
-    const uploadTask = uploadBytesResumable(storageRef, selectedFile, {
-        contentType,
-        cacheControl: 'private, max-age=0, no-store',
-        contentDisposition: 'inline'
-    });
-
-    await new Promise((resolve, reject) => {
-        uploadTask.on('state_changed',
-            (snapshot) => {
-                const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
-                if (typeof onProgress === 'function') {
-                    onProgress(progress);
-                }
-            },
-            (error) => reject(error),
-            () => resolve()
-        );
-    });
-
-    const downloadURL = safeMediaUrl(await getDownloadURL(storageRef));
-    if (!downloadURL) throw new Error('La URL del archivo subido no es válida.');
-    return {
-        provider: MEDIA_PROVIDER_FIREBASE,
-        storagePath,
-        downloadURL
-    };
+    // Fotos y vídeos van siempre a R2, también en eventos legacy cuyo
+    // media_provider aún diga 'firebase' (el backend los migra a 'r2').
+    return uploadToR2Storage({ selectedFile, mediaType, eventId, onProgress });
 }
 
 async function uploadToR2Storage({ selectedFile, mediaType, eventId, onProgress }) {

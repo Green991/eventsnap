@@ -249,10 +249,8 @@ async function handleSignUpload(request, env, origin) {
     return errorResponse(origin, 409, 'Este evento ya no acepta fotos.');
   }
 
-  const provider = stringField(eventFields, 'media_provider');
-  if (mediaType === 'photo' && provider !== 'r2') {
-    return errorResponse(origin, 409, 'Este evento no usa R2 para fotos.');
-  }
+  // R2 is the only store for new media (photos and videos), including
+  // legacy events whose media_provider has not been migrated yet.
 
   const path = `event_photos/${eventId}/${Date.now()}-${crypto.randomUUID()}.${extension}`;
   const expiresAt = Math.floor(Date.now() / 1000) + TOKEN_TTL_SECONDS;

@@ -9,16 +9,13 @@ import {
   doc,
   getDoc
 } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js';
-import {
-  getFunctions,
-  httpsCallable
-} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-functions.js';
+import { callBackend } from './api-client.js';
 
 // Acceso de anfitriones (Fase 2/3):
 // - Con perfil users/{uid} activo -> panel del anfitrión.
-// - Sin perfil -> modal para canjear un código de invitación contra la
-//   callable `redeemInvitation` (validación siempre en servidor; aquí no
-//   hay ningún código ni ninguna comprobación de códigos en cliente).
+// - Sin perfil -> modal para canjear un código de invitación contra el
+//   endpoint `redeemInvitation` del Worker API (validación siempre en
+//   servidor; aquí no hay ningún código ni comprobación en cliente).
 // - Suspendido -> mensaje claro, sin entrar al panel.
 
 const loginButtons = document.querySelectorAll('.login-trigger');
@@ -148,8 +145,7 @@ function humanRedeemError(error) {
     return 'Tu sesión ha caducado. Cierra sesión, vuelve a entrar con Google '
       + 'y canjea el código de nuevo.';
   }
-  // functions/unavailable, functions/internal, functions/not-found de la
-  // propia función (backend aún no desplegado), red, etc.
+  // unavailable/internal (backend aún no desplegado), red, etc.
   return 'El servicio de invitaciones no está disponible ahora mismo. '
     + 'Inténtalo de nuevo en unos minutos; si sigue fallando, escríbenos a '
     + 'eventsnap.contacto@gmail.com y te ayudamos a activar tu cuenta.';
@@ -172,9 +168,7 @@ async function redeemAccessCode(event) {
   }
   if (codeInput) codeInput.disabled = true;
   try {
-    const functions = getFunctions(auth.app, 'europe-west1');
-    const redeemInvitation = httpsCallable(functions, 'redeemInvitation');
-    await redeemInvitation({ code });
+    await callBackend('redeemInvitation', { code }, currentUser);
     window.location.href = 'dashboard.html';
   } catch (error) {
     console.error('Invitation redemption failed', error);

@@ -10,7 +10,14 @@ const clientJs = readdirSync(path.join(root, 'js'))
   .filter((file) => file.endsWith('.js'))
   .map((file) => `js/${file}`);
 
-for (const file of [...clientJs, 'cloudflare/r2-sign-upload-worker.js']) {
+const workerJs = [
+  'cloudflare/r2-sign-upload-worker.js',
+  'cloudflare/api-worker.js',
+  ...readdirSync(path.join(root, 'cloudflare/api'))
+    .filter((file) => file.endsWith('.js'))
+    .map((file) => `cloudflare/api/${file}`)
+];
+for (const file of [...clientJs, ...workerJs]) {
   execFileSync(process.execPath, ['--check', file], { cwd: root, stdio: 'pipe' });
   const source = read(file);
   assert.ok(!source.includes('api.qrserver.com'), `${file} must not send URLs to a QR service`);
@@ -74,8 +81,8 @@ for (const file of ['poster.html', 'js/poster.js', 'css/poster.css', 'js/event-m
 assert.match(firestoreRules, /requiredInitialMediaStatus/);
 assert.match(firestoreRules, /data\.featured == false/);
 assert.match(firestoreRules, /affectedKeys\(\)\s*\.hasOnly\(\['status', 'featured'\]\)/);
-assert.ok(read('storage.rules').includes("event.status == 'active'"),
-  'storage rules must stop uploads to closed/archived events');
+assert.ok(read('storage.rules').includes('allow create, update: if false;'),
+  'storage rules must reject new objects (legacy only, R2 is the store)');
 assert.ok(!index.includes('Empezar Gratis') && !index.includes('EMPEZAR GRATIS'),
   'landing must not promise open free registration while it is closed');
 assert.ok(index.includes('lista de espera'), 'landing must explain the waitlist');
@@ -97,10 +104,11 @@ for (const page of htmlPages) {
   assert.ok(!/\sstyle=/.test(source), `${page} must not use inline styles`);
 }
 for (const file of [
-  'admin.html', 'js/admin.js', 'css/design-system.css', 'css/admin.css',
-  'css/landing.css', 'css/app-pages.css', 'firebase.json',
-  'firestore.indexes.json', 'functions/index.js', 'functions/package.json',
-  'scripts/set-admin-claim.mjs', 'docs/backend.md'
+  'admin.html', 'js/admin.js', 'js/api-client.js', 'css/design-system.css',
+  'css/admin.css', 'css/landing.css', 'css/app-pages.css', 'firebase.json',
+  'firestore.indexes.json', 'cloudflare/api-worker.js',
+  'cloudflare/wrangler.api.toml', 'scripts/set-admin-claim.mjs',
+  'docs/backend.md'
 ]) {
   assert.ok(existsSync(path.join(root, file)), `${file} must exist`);
 }
@@ -119,17 +127,27 @@ const csp = vercel.headers
 for (const banned of ['unsafe-eval', 'cdn.tailwindcss.com', 'fonts.googleapis.com']) {
   assert.ok(!csp.includes(banned), `CSP must not allow ${banned}`);
 }
-assert.ok(csp.includes('https://*.cloudfunctions.net'),
-  'CSP connect-src must allow Cloud Functions callables');
-assert.ok(read('js/auth.js').includes("getFunctions(auth.app, 'europe-west1')"),
-  'auth must call functions in europe-west1');
-assert.ok(read('js/admin.js').includes("getFunctions(auth.app, 'europe-west1')"),
-  'admin must call functions in europe-west1');
+assert.ok(csp.includes('https://eventsnap-api.eventsnap-contacto.workers.dev'),
+  'CSP connect-src must allow the free API Worker');
+assert.ok(!csp.includes('cloudfunctions.net'),
+  'CSP must not allow retired Cloud Functions');
+assert.ok(read('js/api-client.js').includes(
+  "https://eventsnap-api.eventsnap-contacto.workers.dev"),
+  'api client must default to the API Worker');
+for (const file of clientJs) {
+  const source = read(file);
+  assert.ok(!source.includes('firebase-functions'),
+    `${file} must not use the Firebase Functions SDK (Blaze)`);
+  assert.ok(!source.includes('firebase-storage'),
+    `${file} must not use Firebase Storage (Blaze); media lives in R2`);
+}
 assert.ok(read('js/auth.js').includes('redeemInvitation'),
   'registration must redeem invitations via the backend');
 assert.match(firestoreRules, /match \/audit_log\/\{[^}]+\} \{\s+allow read, write: if false;/);
 assert.match(firestoreRules, /match \/deletion_queue\/\{[^}]+\} \{\s+allow read, write: if false;/);
-const functionsIndex = read('functions/index.js');
+assert.ok(!existsSync(path.join(root, 'functions')),
+  'functions/ (Cloud Functions, Blaze) must be gone');
+const apiWorker = read('cloudflare/api-worker.js');
 for (const name of [
   'redeemInvitation', 'adminGetSummary', 'adminListUsers', 'adminListEvents',
   'adminListMedia', 'adminSetUserQuota', 'adminSetUserSuspended',
@@ -137,8 +155,16 @@ for (const name of [
   'adminCreateInvitation', 'adminRevokeInvitation', 'adminListInvitations',
   'adminListAudit', 'retentionCleanup', 'quotaReconcile'
 ]) {
-  assert.ok(functionsIndex.includes(name), `functions must export ${name}`);
+  assert.ok(
+    apiWorker.includes(name) || read('cloudflare/api/handlers.js').includes(name)
+      || read('cloudflare/api/jobs.js').includes(name),
+    `API worker must provide ${name}`
+  );
 }
+assert.ok(firestoreRules.includes("data.media_provider == 'r2'"),
+  'new events must use R2 media');
+assert.ok(!firestoreRules.includes("data.mediaProvider == 'firebase'"),
+  'guest media creates must be R2-only');
 assert.ok(read('cloudflare/r2-sign-upload-worker.js').includes('owner_suspended'),
   'R2 worker must honour mirrored host suspension');
 

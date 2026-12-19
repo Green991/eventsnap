@@ -5,14 +5,11 @@ import {
   signInWithPopup,
   signOut
 } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
-import {
-  getFunctions,
-  httpsCallable
-} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-functions.js';
+import { callBackend } from './api-client.js';
 import { safeMediaUrl } from './security.js';
 
-// Panel del dueño (Fase 3). Todo lo privilegiado pasa por callables del
-// backend (contrato admin*); el cliente solo exige el custom claim
+// Panel del dueño (Fase 3). Todo lo privilegiado pasa por el Worker API
+// gratuito (contrato admin*); el cliente solo exige el custom claim
 // `admin === true` para mostrar la interfaz. Render siempre con
 // DOM/textContent: ningún dato se interpola como HTML.
 
@@ -31,7 +28,6 @@ const modalTitle = $('adminModalTitle');
 const modalBody = $('adminModalBody');
 const modalActions = $('adminModalActions');
 
-let functionsInstance = null;
 let shellReady = false;
 let activeSection = 'summary';
 let modalBusy = false;
@@ -203,7 +199,7 @@ function noteBackendState(error) {
   if (!backendAlert) return;
   if (error && isBackendUnavailable(error)) {
     backendAlert.textContent = 'Backend de administración no disponible: '
-      + 'las funciones admin* no responden (¿todavía sin desplegar?). '
+      + 'la API admin* no responde (¿todavía sin desplegar?). '
       + 'El panel no muestra datos inventados; cuando el backend esté '
       + 'activo, pulsa «Actualizar» en cada sección.';
     backendAlert.classList.remove('hidden');
@@ -214,10 +210,7 @@ function noteBackendState(error) {
 }
 
 async function callAdmin(name, data = {}) {
-  if (!functionsInstance) functionsInstance = getFunctions(auth.app, 'europe-west1');
-  const callable = httpsCallable(functionsInstance, name);
-  const result = await callable(data);
-  return result?.data ?? {};
+  return callBackend(name, data, auth.currentUser);
 }
 
 /* ------------------------------------------------------------------ */
@@ -510,7 +503,7 @@ async function loadSummary() {
 const LIST_CONFIG = {
   users: {
     container: 'usersContent',
-    callable: 'adminListUsers',
+    endpoint: 'adminListUsers',
     noun: 'usuarios',
     emptyTitle: 'Sin usuarios',
     emptyMessage: 'No hay anfitriones que coincidan con la búsqueda.',
@@ -519,7 +512,7 @@ const LIST_CONFIG = {
   },
   events: {
     container: 'eventsContent',
-    callable: 'adminListEvents',
+    endpoint: 'adminListEvents',
     noun: 'eventos',
     emptyTitle: 'Sin eventos',
     emptyMessage: 'No hay eventos que coincidan con la búsqueda y el estado elegidos.',
@@ -531,7 +524,7 @@ const LIST_CONFIG = {
   },
   media: {
     container: 'mediaContent',
-    callable: 'adminListMedia',
+    endpoint: 'adminListMedia',
     noun: 'medios',
     emptyTitle: 'Sin medios',
     emptyMessage: 'No hay fotos ni vídeos que coincidan con los filtros.',
@@ -544,7 +537,7 @@ const LIST_CONFIG = {
   },
   codes: {
     container: 'codesContent',
-    callable: 'adminListInvitations',
+    endpoint: 'adminListInvitations',
     noun: 'códigos',
     emptyTitle: 'Sin códigos',
     emptyMessage: 'Todavía no se ha creado ningún código de invitación.',
@@ -553,7 +546,7 @@ const LIST_CONFIG = {
   },
   audit: {
     container: 'auditContent',
-    callable: 'adminListAudit',
+    endpoint: 'adminListAudit',
     noun: 'registros',
     emptyTitle: 'Sin registros',
     emptyMessage: 'La auditoría todavía no tiene acciones registradas.',
@@ -574,7 +567,7 @@ async function loadList(section, { append = false } = {}) {
   const container = $(config.container);
   if (!append) container.replaceChildren(loadingNode('Cargando…'));
   try {
-    const data = await callAdmin(config.callable, {
+    const data = await callAdmin(config.endpoint, {
       ...config.params(),
       cursor: append ? state.cursor : null,
       limit: PAGE_LIMIT
@@ -593,7 +586,7 @@ async function loadList(section, { append = false } = {}) {
       );
     }
   } catch (error) {
-    console.error(`${config.callable} failed`, error);
+    console.error(`${config.endpoint} failed`, error);
     noteBackendState(error);
     if (append) {
       toast(humanError(error, 'No se han podido cargar más resultados.'), 'error');

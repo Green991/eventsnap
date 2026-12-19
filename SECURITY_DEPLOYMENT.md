@@ -41,12 +41,14 @@ backfill y las comprobaciones previas.
   Actualización denegada; borrado solo propietario del evento.
 - Todo lo no declarado queda denegado.
 
-### Firebase Storage
+### Firebase Storage (legacy, Fase 3)
 
-- Lectura por objeto conocido, sin listado.
-- Creación solo en `event_photos/{eventId}/...`, con nombre timestamp-UUID,
-  evento existente, tamaño menor de 12 MB y MIME/extensión coherentes.
-- Sin sobrescritura. Borrado solo propietario comprobado contra Firestore.
+- Solo lectura por objeto conocido de medios antiguos, sin listado.
+- Creación/actualización denegadas: los medios nuevos van a R2 (el bucket
+  existente no se puede servir en Spark y Blaze queda descartado por
+  coste). Borrado solo propietario comprobado contra Firestore, si el
+  bucket volviera a ser alcanzable; el backend encola los borrados
+  legacy para gestión manual.
 
 ### Worker R2
 
@@ -125,19 +127,23 @@ aprobar/ocultar/destacar, borrado en lote y cartel.
 6. Eliminar/rotar cualquier código de invitación antiguo y revisar la
    colección `invitation_codes`. Tratar todo código que haya estado en
    cliente o documentación como comprometido.
-7. Activar App Check para Firestore/Storage si el plan y los clientes lo
+7. Activar App Check para Firestore si el plan y los clientes lo
    permiten, primero en modo monitorización y después enforcement.
 8. Restringir la API key web por dominios autorizados y APIs necesarias.
 9. Revisar dominios autorizados de Firebase Auth y dejar solo producción y
    entornos de prueba necesarios.
-10. Verificar que el borrado de Storage con consulta cross-service a
-    Firestore funciona en el proyecto. Probar con un evento/objeto de test:
-    propietario puede borrar; otro usuario autenticado no.
-11. Configurar presupuestos y alertas de coste/uso.
-12. Los jobs de retención/cuota existen desde Fase 2+3
-    (`retentionCleanup`, `quotaReconcile`), pero solo actúan cuando el
-    backend esté desplegado; hasta entonces la retención y la cuota no
-    están garantizadas.
+10. Confirmar que no queda ningún método de pago asociado a Firebase/
+    Google Cloud/Cloudflare/Vercel: el requisito es coste cero y superar
+    un límite gratuito debe pausar, no facturar. Revisar los límites
+    gratuitos vigentes en consola (orientativos en `docs/backend.md`).
+11. Crear la cuenta de servicio dedicada del Worker API con roles
+    mínimos (ver `docs/backend.md`), nunca la cuenta por defecto de
+    Firebase; su clave vive solo como secreto del Worker y en archivo
+    local fuera del repo para el bootstrap.
+12. Los jobs de retención/cuota (`retentionCleanup`, `quotaReconcile`)
+    corren por Cron Triggers gratuitos con dry-run por defecto; solo
+    actúan tras desplegar el Worker API y poner `JOBS_DRY_RUN=false`.
+    Hasta entonces la retención y la cuota no están garantizadas.
 
 ### Cloudflare
 
@@ -154,8 +160,10 @@ aprobar/ocultar/destacar, borrado en lote y cartel.
 4. Configurar `FIREBASE_PROJECT_ID` con el ID real del proyecto.
 5. Rotar `UPLOAD_SIGNING_SECRET` si ha podido exponerse y usar al menos 32
    caracteres aleatorios.
-6. Configurar lifecycle R2 para borrar `event_photos/` a los 30 días y
-   verificar si debe aplicar también a objetos huérfanos.
+6. La retención de 30 días la ejecuta el cron `retentionCleanup` del
+   Worker API (objeto + metadato). Valorar además lifecycle R2 como red
+   de seguridad para objetos huérfanos, coordinándolo para no borrar
+   objetos cuyo metadato siga vivo.
 7. Valorar binding `UPLOAD_RATE_LIMITER` y alertas de uso/coste.
 8. Comprobar CORS del bucket/dominio público para descarga ZIP desde el
    origen de producción, sin abrir escritura pública.
@@ -179,11 +187,10 @@ aprobar/ocultar/destacar, borrado en lote y cartel.
    Worker compatible. El cliente nuevo envía `sizeBytes` y usa
    `/delete-object`; el Worker antiguo no es compatible con ese contrato.
 3. **Desplegar frontend en preview:** probar con anfitrión existente, usuario
-   Google sin acceso, invitado, wall, foto R2, foto fallback Firebase, vídeo,
-   ZIP y borrado R2/Firebase.
+   Google sin acceso, invitado, wall, foto/vídeo R2, ZIP y borrado R2.
 4. **Probar reglas en emulador o proyecto de test:** especialmente batch
-   evento+slug, creación de foto de invitado, denegación de autoescalado de
-   cuota/rol, borrado cruzado y borrado Storage cross-service.
+   evento+slug, creación de foto de invitado R2-only, denegación de
+   autoescalado de cuota/rol y borrado cruzado.
 5. **Desplegar reglas Firestore/Storage** solo tras el backfill y con la
    ventana de despliegue coordinada con el frontend.
 6. **Promover frontend a producción** y repetir smoke tests con un evento de
@@ -204,7 +211,7 @@ aprobar/ocultar/destacar, borrado en lote y cartel.
 - Si el problema es solo el host R2 en reglas/CSP, corregir la allowlist con
   el host exacto en vez de abrir URLs arbitrarias.
 
-## Cambios de Fase 2+3 (rediseño, backend y panel del dueño)
+## Cambios de Fase 2+3 y Fase 3 (backend gratuito)
 
 - Sistema de diseño propio (`css/design-system.css`) sin Tailwind Play CDN,
   sin Google Fonts/Material Symbols y sin imágenes hotlinkeadas: landing,
@@ -213,63 +220,68 @@ aprobar/ocultar/destacar, borrado en lote y cartel.
   ≥44px. CSS muerto eliminado (`landing.css` reescrito,
   `dashboard-pastel.css` y configs Tailwind borrados).
 - CSP endurecida: fuera `'unsafe-eval'`, Tailwind y Google Fonts;
-  `style-src 'self'`; `connect-src` añade `https://*.cloudfunctions.net`
-  para las callable. Ruta `/admin` con `X-Robots-Tag: noindex`.
-- Backend Cloud Functions v2 (Node 20, `europe-west1`, Admin SDK):
+  `style-src 'self'`; `connect-src` permite el Worker API
+  `https://eventsnap-api.eventsnap-contacto.workers.dev` (ya no
+  `*.cloudfunctions.net`). Ruta `/admin` con `X-Robots-Tag: noindex`.
+- Backend en Cloudflare Worker gratuito (`cloudflare/api-worker.js`):
   `redeemInvitation` (códigos hasheados con caducidad/usos, canje atómico
-  que crea el perfil), callable `admin*` con claim `admin: true`
-  verificado en servidor, auditoría de mutaciones y jobs diarios de
-  retención/cuota con dry-run. Contrato y secretos por nombre en
-  `docs/backend.md`.
+  que crea el perfil), endpoints `admin*` con claim `admin: true`
+  verificado en servidor, auditoría de mutaciones y cron diario de
+  retención/cuota con dry-run por defecto. Firebase queda en Spark
+  (Auth + Firestore vía REST con cuenta de servicio); sin Blaze ni
+  método de pago. Contrato, secretos por nombre y límites gratuitos en
+  `docs/backend.md`. El backend Cloud Functions anterior fue retirado.
 - Panel del dueño `/admin`: resumen, usuarios, eventos, medios/moderación,
   códigos y auditoría, con búsqueda, paginación y confirmaciones. Sin
   claim, pantalla de denegado; sin backend, aviso honesto (sin datos
   falsos).
+- Medios nuevos solo en R2 (fotos y vídeos, también en eventos legacy);
+  Firebase Storage queda legacy de solo lectura y su borrado se encola.
 - Reglas: `invitation_codes`, `audit_log` y `deletion_queue` denegados a
   clientes; el claim admin no da acceso directo por reglas. Anfitrión
-  suspendido no crea/edita eventos ni recibe subidas (Firestore, Storage y
-  Worker R2 vía espejo `owner_suspended` en el evento).
+  suspendido no crea/edita eventos ni recibe subidas (Firestore y Worker
+  R2 vía espejo `owner_suspended` en el evento).
 - `firebase.json` + `firestore.indexes.json` versionados.
 
-### Orden específico de Fase 2+3 (backend → reglas → frontend)
+### Orden específico de despliegue gratuito (backend → reglas → frontend)
 
-1. **Decidir Blaze** con presupuesto y alertas de gasto antes de activarlo:
-   Cloud Functions/Secret Manager/Scheduler lo exigen. El uso esperado es
-   bajo, pero Blaze no tiene techo de gasto automático.
-2. **Secretos y params** (nombres en `docs/backend.md`): crear
-   `R2_ACCESS_KEY_ID`/`R2_SECRET_ACCESS_KEY` en Secret Manager y
-   `functions/.env` con `R2_ACCOUNT_ID`/`R2_BUCKET` antes del primer
-   despliegue de funciones, aunque sea con valores de un bucket de prueba;
-   sin credenciales R2 válidas los borrados R2 se encolan en
-   `deletion_queue` en vez de ejecutarse.
-3. **Índices primero**: desplegar `firestore.indexes.json` y esperar a que
-   estén `Enabled` antes que las funciones que los usan.
-4. **Funciones en dry-run**: desplegar con `FUNCTIONS_DRY_RUN=true`, revisar
-   logs de `retentionCleanup`/`quotaReconcile`, forzar una ejecución de
-   `quotaReconcile` para el backfill legacy (`*Lower`, defaults) y solo
-   después quitar el dry-run.
-5. **Bootstrap del dueño**: `scripts/set-admin-claim.mjs` con credenciales
-   de servicio fuera del repo; cerrar sesión y re-entrar para refrescar el
-   token; verificar `/admin` con esa cuenta y la pantalla de denegado con
-   otra.
-6. **Reglas** Firestore/Storage de Fase 2+3 en la misma ventana que el
-   frontend (el cliente nuevo canjea invitaciones y lee `suspended`).
-7. **Frontend** en preview: landing, canje de código de prueba, dashboard,
-   invitado, wall, cartel, `/admin` completo y smoke tests de Fase 0/1.
-8. **Promover y monitorizar** invocaciones, errores, coste Blaze, cola de
-   borrado y auditoría los primeros días.
+1. **Cuenta de servicio dedicada** (gratis en Spark) con roles mínimos;
+   clave fuera del repo. Sin método de pago en ningún servicio.
+2. **Secreto y vars del Worker API**: `FIREBASE_SERVICE_ACCOUNT_JSON`
+   como secreto; `ALLOWED_ORIGINS` exactos y `JOBS_DRY_RUN=true` en
+   `cloudflare/wrangler.api.toml`. Nunca secretos en el repo.
+3. **Índices primero**: desplegar `firestore.indexes.json` y esperar a
+   que estén `Enabled`.
+4. **Worker API en dry-run**: `wrangler deploy -c
+   cloudflare/wrangler.api.toml`; comprobar `/health`, denegado sin
+   claim y logs de cron en dry-run.
+5. **Bootstrap del dueño**: `scripts/set-admin-claim.mjs` con la clave de
+   servicio fuera del repo; cerrar sesión y re-entrar; verificar
+   `/admin` con esa cuenta y la pantalla de denegado con otra.
+6. **Reglas** Firestore/Storage nuevas en la misma ventana que el
+   frontend (R2-only; el cliente nuevo canjea invitaciones contra la
+   API y lee `suspended`).
+7. **Frontend** en preview: landing, canje de código de prueba,
+   dashboard, invitado, wall, cartel, `/admin` completo y smoke tests
+   de Fase 0/1.
+8. **Activar cron** (`JOBS_DRY_RUN=false`, redesplegar Worker) tras
+   revisar el dry-run; comprobar backfill/retención y auditoría.
+9. **Promover y monitorizar** errores, límites gratuitos, cola de
+   borrado y auditoría los primeros días. Sin coste: si un límite se
+   supera, el servicio pausa/rechaza en vez de facturar.
 
-Rollback Fase 2+3: frontend a la versión anterior de Vercel; funciones se
-pueden desactivar/borrar sin tocar datos (el registro volvería a estar
-cerrado y `/admin` mostraría backend no disponible); reglas a la versión
-anterior solo temporalmente; los campos nuevos (`suspended`, `*Lower`,
-`owner_suspended`, colecciones solo-backend) son aditivos y pueden quedarse.
+Rollback Fase 2+3/3: frontend a la versión anterior de Vercel; Worker API
+se puede pausar/borrar sin tocar datos (el registro volvería a estar
+cerrado y `/admin` mostraría backend no disponible); cron se detiene
+volviendo a dry-run; reglas a la versión anterior solo temporalmente;
+los campos nuevos (`suspended`, `*Lower`, `owner_suspended`, colecciones
+solo-backend) son aditivos y pueden quedarse.
 
-### Pendiente tras Fase 2+3
+### Pendiente tras Fase 3
 
 - PIN/privacidad real del álbum y URLs firmadas para medios ocultos.
 - Bloqueo de subidas en tiempo real al superar cuota y rate limit/captcha
   de invitados obligatorio.
-- App Check forzado en callable y en Firestore/Storage.
+- App Check forzado en Firestore y rate limiting fuerte de la API.
 - Dominio propio (canonical/OG), host R2 exacto en reglas/CSP y legales
   completos: bloqueantes heredados de Fase 0 que siguen vigentes.

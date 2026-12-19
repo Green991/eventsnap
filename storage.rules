@@ -1,8 +1,13 @@
 rules_version = '2';
 
-// Firebase Storage is only a fallback for guest photos. Videos use R2.
-// Objects are readable by unguessable URL for the wall/dashboard, but cannot
-// be listed, overwritten or deleted by guests/other hosts.
+// Firebase Storage is LEGACY ONLY. New media goes to Cloudflare R2: the
+// existing Storage bucket cannot be served on the free Spark plan and
+// Blaze (pay-as-you-go) is explicitly out of scope, so no client may
+// create objects here anymore. Existing objects stay readable by
+// unguessable URL for the wall/dashboard, cannot be listed or
+// overwritten, and the event owner may still delete them if the bucket
+// ever becomes reachable again. The API Worker queues legacy deletions
+// for manual handling instead of pretending they happened.
 
 service firebase.storage {
   match /b/{bucket}/o {
@@ -13,39 +18,10 @@ service firebase.storage {
         ).data.owner_uid == request.auth.uid;
     }
 
-    function ownerSuspended(event) {
-      return 'owner_uid' in event
-        && firestore.exists(
-          /databases/(default)/documents/users/$(event.owner_uid)
-        )
-        && firestore.get(
-          /databases/(default)/documents/users/$(event.owner_uid)
-        ).data.get('suspended', false) == true;
-    }
-
-    function validUpload(eventId, fileName) {
-      let event = firestore.get(
-        /databases/(default)/documents/events/$(eventId)
-      ).data;
-      return fileName.matches(
-          '^[0-9]{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.jpg$'
-        )
-        && firestore.exists(/databases/(default)/documents/events/$(eventId))
-        // Closed/archived events stop accepting guest uploads. Legacy
-        // events without status are active. Events of a suspended host
-        // also stop accepting uploads (the R2 Worker must mirror this).
-        && (!('status' in event) || event.status == 'active')
-        && !ownerSuspended(event)
-        && request.resource.size > 0
-        && request.resource.size <= 12 * 1024 * 1024
-        && request.resource.contentType == 'image/jpeg';
-    }
-
     match /event_photos/{eventId}/{fileName} {
       allow get: if true;
       allow list: if false;
-      allow create: if validUpload(eventId, fileName);
-      allow update: if false;
+      allow create, update: if false;
       allow delete: if isEventOwner(eventId);
     }
 
