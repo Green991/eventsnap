@@ -505,7 +505,7 @@ export function createHandlers(deps) {
   // ---- user mutations ----------------------------------------------------------
   const adminSetUserQuota = adminCallable(
     'adminSetUserQuota',
-    ['uid', 'planStorageLimitMB', 'plan'],
+    ['uid', 'planStorageLimitMB', 'plan', 'maxEvents'],
     async (payload, actor) => {
       const uid = requiredId(payload.uid);
       const limitMB = requiredNumberInRange(payload.planStorageLimitMB, 0, 102400);
@@ -524,9 +524,14 @@ export function createHandlers(deps) {
         quotaUpdatedBy: actor.uid,
       };
       if (plan) update.plan = plan;
+      if (payload.maxEvents !== undefined && payload.maxEvents !== null) {
+        const maxEvents = requiredNumberInRange(payload.maxEvents, 0, 1000);
+        if (!Number.isInteger(maxEvents)) throw invalidArgument();
+        update.max_events = maxEvents;
+      }
       await ref.update(update);
       return {
-        result: { ok: true, uid, planStorageLimitMB: update.plan_storage_limit, plan: plan || snap.data().plan || 'beta' },
+        result: { ok: true, uid, planStorageLimitMB: update.plan_storage_limit, plan: plan || snap.data().plan || 'beta', maxEvents: update.max_events ?? null },
         audit: {
           targetType: 'user',
           targetId: uid,

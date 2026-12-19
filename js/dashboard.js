@@ -86,6 +86,10 @@ const confirmOkBtn = document.getElementById('confirmOkBtn');
 let currentUser = null;
 let userData = null;
 let userEvents = []; // Array of {id, ...data}
+function maxEvents() {
+    const raw = Number(userData?.max_events);
+    return Number.isInteger(raw) && raw >= 0 ? raw : 2;
+}
 let currentEvent = null;
 let toastTimeout = null;
 let lightboxIndex = -1;
@@ -193,8 +197,8 @@ function setupEventSelector() {
         eventSelector.classList.add('hidden');
     }
 
-    // "New Event" Button Logic (Limit 2)
-    if (userEvents.length < 2) {
+    // "New Event" Button Logic (per-user quota, default 2)
+    if (userEvents.length < maxEvents()) {
         createNewEventBtn.classList.remove('hidden');
         createNewEventBtn.onclick = () => showCreateView();
     } else {
@@ -1083,7 +1087,7 @@ createEventForm.addEventListener('submit', async (e) => {
         showToast('Rellena el nombre y un identificador válido de 3 a 60 caracteres (letras, números y guiones).', true);
         return;
     }
-    if (userEvents.length >= 2) {
+    if (userEvents.length >= maxEvents()) {
         showToast('Has alcanzado el límite actual de eventos.', true);
         return;
     }

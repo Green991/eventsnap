@@ -677,6 +677,13 @@ function openQuotaModal(user) {
   quotaInput.max = '1048576';
   quotaInput.step = '1';
   quotaInput.value = String(Number(user.planStorageLimitMB) || 0);
+  const eventsInput = el('input', 'input');
+  eventsInput.id = 'quotaEvents';
+  eventsInput.type = 'number';
+  eventsInput.min = '0';
+  eventsInput.max = '1000';
+  eventsInput.step = '1';
+  eventsInput.value = String(Number.isInteger(user.maxEvents) ? user.maxEvents : 2);
 
   openActionModal({
     title: 'Cuota y plan',
@@ -684,7 +691,9 @@ function openQuotaModal(user) {
       el('p', 'muted', `Ajusta el plan y el límite de almacenamiento de ${textOrDash(user.email)}.`),
       field('Plan', planInput, 'Nombre interno del plan (por ejemplo: beta).'),
       field('Límite de almacenamiento (MB)', quotaInput,
-        `Ahora usa ${formatMB(user.storageUsedMB)}. Bajar el límite por debajo del uso actual puede bloquear nuevas subidas.`)
+        `Ahora usa ${formatMB(user.storageUsedMB)}. Bajar el límite por debajo del uso actual puede bloquear nuevas subidas.`),
+      field('Máximo de eventos', eventsInput,
+        'Cuántos eventos puede crear este anfitrión (por defecto 2).')
     ],
     confirmLabel: 'Guardar cambios',
     onConfirm: async () => {
@@ -700,7 +709,13 @@ function openQuotaModal(user) {
         error.userMessage = 'El límite debe ser un número de MB igual o mayor que 0.';
         throw error;
       }
-      await callAdmin('adminSetUserQuota', { uid: user.uid, planStorageLimitMB, plan });
+      const maxEvents = Number(eventsInput.value);
+      if (!Number.isInteger(maxEvents) || maxEvents < 0) {
+        const error = new Error('maxEvents invalid');
+        error.userMessage = 'El máximo de eventos debe ser un número entero igual o mayor que 0.';
+        throw error;
+      }
+      await callAdmin('adminSetUserQuota', { uid: user.uid, planStorageLimitMB, plan, maxEvents });
       noteBackendState(null);
       toast('Cuota y plan actualizados.', 'success');
       await loadList('users');

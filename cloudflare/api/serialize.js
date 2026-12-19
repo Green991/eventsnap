@@ -22,6 +22,7 @@ export function serializeUser(uid, data = {}) {
       200
     ),
     storageUsedMB: roundMB(numberOr(data.storage_used ?? data.storageUsedMB, 0)),
+    maxEvents: (() => { const n = Number(data.max_events); return Number.isInteger(n) && n >= 0 ? n : 2; })(),
     suspended: data.suspended === true,
     createdAt: isoOrNull(data.createdAt ?? data.created_at),
   };
