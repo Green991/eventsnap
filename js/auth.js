@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut
 } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
 import {
@@ -196,6 +197,10 @@ async function loginWithGoogle() {
         || error?.code === 'auth/cancelled-popup-request') {
       return;
     }
+    try {
+      await signInWithRedirect(auth, provider);
+      return;
+    } catch { /* sigue al error visible */ }
     console.error('Login failed', error);
     openModal({
       title: 'Acceso de anfitriones',

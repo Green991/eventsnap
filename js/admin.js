@@ -3,6 +3,7 @@ import {
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut
 } from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
 import { callBackend } from './api-client.js';
@@ -1153,6 +1154,12 @@ async function signIn() {
   } catch (error) {
     if (error?.code === 'auth/popup-closed-by-user'
         || error?.code === 'auth/cancelled-popup-request') return;
+    // Popup bloqueado o no disponible (navegadores internos, etc.):
+    // reintenta con redirección completa, que no necesita popup.
+    try {
+      await signInWithRedirect(auth, provider);
+      return;
+    } catch { /* sigue al error visible */ }
     console.error('Admin login failed', error);
     signInError.textContent = 'No se pudo abrir el acceso con Google. '
       + 'Abre esta página en tu navegador e inténtalo de nuevo.';
