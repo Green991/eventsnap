@@ -1,6 +1,7 @@
 import { db } from './firebase-config.js';
 import { resolveEventFromLocation, injectThemeStyles } from './event-loader.js';
 import { serverTimestamp, addDoc, collection, Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { diag, diagError } from './diag.js';
 import { buildMediaFileName, safeMediaUrl, sanitizeEventName, sanitizeUploaderName, setButtonLabel, setStatusMessage } from './security.js';
 
 // UI Elements
@@ -88,10 +89,12 @@ let queueItemCounter = 0;
 
 // 1. Event Detection & Theming
 async function init() {
+  diag('invitado: init');
     let resolved;
     try {
         resolved = await resolveEventFromLocation();
     } catch (error) {
+        diagError('invitado: resolver evento error', error);
         console.error('Error resolving event:', error);
         showError('Error al cargar el evento.');
         return;
@@ -109,6 +112,7 @@ async function init() {
         }
 
         currentEventId = resolved.eventId;
+        diag('invitado: evento resuelto', { slug: resolved.slug });
         currentEventData = resolved.eventData;
 
         // Apply Theme
@@ -134,6 +138,7 @@ async function init() {
         validBlock.classList.remove('hidden');
 
     } catch (error) {
+        diagError('invitado: cargar evento error', error);
         console.error("Error loading event:", error);
         showError("Error al cargar el evento.");
     }
@@ -320,6 +325,7 @@ async function processUploadQueue() {
                 await uploadGalleryPhoto(item);
                 item.state = 'done'; item.progress = 100;
             } catch (error) {
+                diagError('invitado: subida galería error', error);
                 console.error('Gallery upload error:', error);
                 item.state = 'error';
                 item.error = extractUploadErrorMessage(error);
@@ -343,6 +349,7 @@ async function processUploadQueue() {
 }
 
 async function uploadGalleryPhoto(item) {
+  diag('invitado: subida galería inicio', { name: item?.file?.name, size: item?.file?.size });
     const file = item.file;
     const mime = String(file.type || '').toLowerCase().split(';')[0].trim();
     if (!ALLOWED_PHOTO_MIME_TYPES.includes(mime)) {
@@ -393,7 +400,8 @@ async function createMediaDocument({ uploadResult, mediaType, mimeType, fileSize
         featured: false
     };
     if (mediaType === 'video') mediaDoc.hasAudio = Boolean(hasAudio);
-    await addDoc(collection(db, 'events', currentEventId, 'photos'), mediaDoc);
+    const ref = await addDoc(collection(db, 'events', currentEventId, 'photos'), mediaDoc);
+    diag('invitado: documento medio creado', { id: ref.id, status: mediaDoc.status });
 }
 
 // 2. Camera Logic
@@ -792,6 +800,7 @@ async function uploadMediaFile({ selectedFile, mediaType, eventId, onProgress })
 }
 
 async function uploadToR2Storage({ selectedFile, mediaType, eventId, onProgress }) {
+  diag('invitado: subida R2 inicio', { mediaType, size: selectedFile?.size, type: selectedFile?.type });
     const contentType = normalizedMimeType(selectedFile, mediaType);
     if (!contentType) throw new Error('Formato de archivo no permitido.');
     if (!selectedFile.size || selectedFile.size > MAX_UPLOAD_BYTES) {
@@ -913,6 +922,7 @@ sendBtn.addEventListener('click', async () => {
         }, 2000);
 
     } catch (error) {
+        diagError('invitado: subida error', error);
         console.error("Upload error:", error);
         const userMessage = extractUploadErrorMessage(error);
         setStatusMessage(statusDiv, userMessage, 'error');
