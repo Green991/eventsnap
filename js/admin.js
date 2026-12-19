@@ -6,7 +6,7 @@ import {
   signInWithRedirect,
   getRedirectResult,
   signOut
-} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-auth.js';
+} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js';
 import { callBackend } from './api-client.js';
 import { safeMediaUrl } from './security.js';
 

@@ -1,6 +1,6 @@
 import { db } from './firebase-config.js';
 import { resolveEventFromLocation, injectThemeStyles } from './event-loader.js';
-import { serverTimestamp, addDoc, collection, Timestamp } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { serverTimestamp, addDoc, collection, Timestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { buildMediaFileName, safeMediaUrl, sanitizeEventName, sanitizeUploaderName, setButtonLabel, setStatusMessage } from './security.js';
 
 // UI Elements

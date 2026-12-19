@@ -1,6 +1,6 @@
 import { db } from './firebase-config.js';
 import { resolveEventFromLocation, injectThemeStyles, buildAppUrl } from './event-loader.js';
-import { collection, query, onSnapshot, orderBy, doc, limitToLast } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js";
+import { collection, query, onSnapshot, orderBy, doc, limitToLast } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { resolveSafeMediaUrl, sanitizeEventName, sanitizeUploaderName } from './security.js';
 import { renderQrToImage } from './qr-local.js';
 

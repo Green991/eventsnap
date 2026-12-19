@@ -7,7 +7,7 @@ import {
   getDocs,
   query,
   where
-} from 'https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore.js';
+} from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 
 function getPublicBasePath() {
   const path = window.location.pathname || '';
