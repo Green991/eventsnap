@@ -35,3 +35,5 @@ crons = ["0 3 * * *", "30 3 * * *"]
 # name = "API_RATE_LIMITER"
 # namespace_id = "1001"
 # simple = { limit = 180, period = 60 }
+
+# Primer despliegue vía Workers Builds: 2026-12-19.
