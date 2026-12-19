@@ -2,7 +2,6 @@ import { auth, db } from './firebase-config.js';
 import {
   GoogleAuthProvider,
   onAuthStateChanged,
-  signInWithPopup,
   signInWithRedirect,
   getRedirectResult,
   signOut
@@ -12,6 +11,7 @@ import {
   getDoc
 } from 'https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js';
 import { callBackend } from './api-client.js';
+import { diag, diagError } from './diag.js';
 
 // Acceso de anfitriones (Fase 2/3):
 // - Con perfil users/{uid} activo -> panel del anfitrión.
@@ -122,7 +122,10 @@ async function checkHostAccess(user) {
       window.location.href = 'dashboard.html';
       return;
     }
-    showInvitationForm(user);
+    diag('auth: registerHost inicio');
+    await callBackend('registerHost', {}, user);
+    diag('auth: registerHost OK');
+    window.location.href = 'dashboard.html';
   } catch (error) {
     console.error('Could not verify host access', error);
     showAccessProblem(user);
@@ -170,7 +173,9 @@ async function redeemAccessCode(event) {
   }
   if (codeInput) codeInput.disabled = true;
   try {
+    diag('auth: redeemInvitation inicio');
     await callBackend('redeemInvitation', { code }, currentUser);
+    diag('auth: redeemInvitation OK');
     window.location.href = 'dashboard.html';
   } catch (error) {
     console.error('Invitation redemption failed', error);
@@ -190,23 +195,14 @@ async function redeemAccessCode(event) {
 async function loginWithGoogle() {
   const provider = new GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
-  // Popup gets stuck in some mobile browsers: redirect there.
-  if (window.matchMedia('(pointer: coarse)').matches) {
+  // Redirect everywhere: popup result was lost in some browsers
+  // (blank auth handler, main tab never got the session, 2026-12-19).
+  diag('auth: signInWithRedirect inicio');
+  try {
     await signInWithRedirect(auth, provider);
     return;
-  }
-  try {
-    await signInWithPopup(auth, provider);
-    // onAuthStateChanged decide: panel, invitación o cuenta suspendida.
   } catch (error) {
-    if (error?.code === 'auth/popup-closed-by-user'
-        || error?.code === 'auth/cancelled-popup-request') {
-      return;
-    }
-    try {
-      await signInWithRedirect(auth, provider);
-      return;
-    } catch { /* sigue al error visible */ }
+    diagError('auth: signInWithRedirect error', error);
     console.error('Login failed', error);
     openModal({
       title: 'Acceso de anfitriones',
@@ -217,10 +213,23 @@ async function loginWithGoogle() {
   }
 }
 
-getRedirectResult(auth).catch((error) => {
-  console.error('Redirect login failed', error);
-});
+getRedirectResult(auth)
+  .then((result) => diag('auth: getRedirectResult', { email: result?.user?.email || null }))
+  .catch((error) => {
+    diagError('auth: getRedirectResult error', error);
+    console.error('Redirect login failed', error);
+    if (error?.code === 'auth/user-disabled') {
+      openModal({
+        title: 'Cuenta suspendida',
+        message: 'Tu cuenta de anfitrión está suspendida y no puedes entrar a tu '
+          + 'panel. Si crees que es un error, escríbenos a '
+          + 'eventsnap.contacto@gmail.com y lo revisamos contigo.',
+        showForm: false
+      });
+    }
+  });
 onAuthStateChanged(auth, async (user) => {
+  diag('auth: onAuthStateChanged', { email: user?.email || null });
   currentUser = user;
   if (!user) {
     setLoginButtonsVisible(true);
