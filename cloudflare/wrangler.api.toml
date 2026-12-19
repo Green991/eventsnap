@@ -13,7 +13,7 @@ workers_dev = true
 
 [vars]
 # Orígenes exactos permitidos (producción + preview aprobada).
-ALLOWED_ORIGINS = "https://eventsnap-app-firebase.vercel.app"
+ALLOWED_ORIGINS = "https://eventsnap-app-firebase.vercel.app,https://eventsnap-app-firebase-git-muse-0d8acc-frans-projects-29c81f4d.vercel.app"
 FIREBASE_PROJECT_ID = "eventsnap-fefcc"
 # Los cron arrancan en dry-run (solo cuentan y registran). Cambiar a
 # "false" tras revisar los logs de una primera ejecución.
