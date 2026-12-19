@@ -39,3 +39,6 @@
 .lightbox-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 2.8rem; height: 2.8rem; border-radius: 50%; border: none; background: rgba(255,255,255,.14); color: #fff; font-size: 1.6rem; cursor: pointer; z-index: 51; }
 .lightbox-prev { left: .8rem; } .lightbox-next { right: .8rem; }
 .lightbox-caption { position: absolute; bottom: 1.2rem; left: 0; right: 0; text-align: center; color: rgba(255,255,255,.85); margin: 0; }
+@media (min-width: 48rem) {
+  .album-grid { grid-template-columns: repeat(auto-fit, minmax(0, 13rem)); justify-content: center; }
+}
