@@ -311,12 +311,21 @@ export function createHandlers(deps) {
         labeled('pendingMedia', countOf(photos.where('status', '==', 'pending'))),
         labeled('hiddenMedia', countOf(photos.where('status', '==', 'hidden'))),
         labeled('storage', storageTotals(photos)),
-        labeled('activeInvitations', countOf(
-          db
-            .collection('invitation_codes')
-            .where('active', '==', true)
-            .where('expiresAt', '>', timestampFromMillis(now()))
-        )),
+        labeled('activeInvitations', (async () => {
+          // Scan instead of a two-field count: avoids depending on the
+          // active+expiresAt composite index being built.
+          const snap = await db.collection('invitation_codes').limit(1000).get();
+          const nowMs = now();
+          return snap.docs.filter((doc) => {
+            const data = doc.data() || {};
+            if (data.active !== true) return false;
+            const expires = data.expiresAt;
+            const ms = expires instanceof Date ? expires.getTime()
+              : typeof expires === 'number' ? expires
+              : expires?.seconds ? expires.seconds * 1000 : null;
+            return ms === null || ms > nowMs;
+          }).length;
+        })()),
       ]);
       return {
         result: {
