@@ -215,6 +215,13 @@
               </select>
               <p class="hint">Con aprobación, las fotos y vídeos nuevos quedan «Pendientes» en tu galería hasta que los apruebes; no se muestran en el muro mientras tanto.</p>
               <p id="moderationStatus" class="status-line" aria-live="polite"></p>
+              <label for="galleryUploadsSelect">Subidas desde la galería del móvil</label>
+              <select id="galleryUploadsSelect" class="input-field">
+                <option value="off">No permitidas: solo fotos y vídeos hechos al momento</option>
+                <option value="on">Permitidas: también desde la galería</option>
+              </select>
+              <p class="hint">La gracia de EventSnap es que todo sea espontáneo: por defecto los invitados solo pueden hacer la foto o grabar el vídeo en el momento. Actívalo si quieres que además puedan elegir archivos de su galería.</p>
+              <p id="galleryUploadsStatus" class="status-line" aria-live="polite"></p>
             </div>
 
             <div class="settings-block">
