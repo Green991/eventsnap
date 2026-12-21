@@ -5,6 +5,7 @@
 // loader grows poster support this can delegate to it.
 import { db } from './firebase-config.js';
 import { normalizeSlug, sanitizeEventName } from './security.js';
+import { diag } from './diag.js';
 import {
   collection,
   doc,
@@ -137,6 +138,29 @@ function applyPosterSize(size) {
   style.textContent = `@page { size: ${normalized} portrait; margin: 0; }`;
 }
 
+const POSTER_TEMPLATES = ['clasico', 'editorial', 'botanico', 'energia', 'podio'];
+
+function normalizePosterTemplate(value, theme) {
+  if (POSTER_TEMPLATES.includes(value)) return value;
+  return theme === 'gym' ? 'energia' : 'clasico';
+}
+
+// ?template= fuerza una plantilla (previa del panel, sin guardar);
+// ?preview=1 oculta la barra de herramientas dentro del iframe del panel.
+function applyPosterTemplate(eventData) {
+  const params = new URLSearchParams(window.location.search);
+  const template = normalizePosterTemplate(
+    params.get('template') || eventData?.poster_template,
+    eventData?.theme
+  );
+  POSTER_TEMPLATES.forEach((name) => {
+    posterEl.classList.toggle(`poster--${name}`, name === template);
+  });
+  if (params.has('preview')) document.body.classList.add('poster-preview');
+  diag('cartel: plantilla', template);
+  return template;
+}
+
 sizeSelect?.addEventListener('change', () => applyPosterSize(sizeSelect.value));
 printBtn?.addEventListener('click', () => window.print());
 applyPosterSize(sizeSelect?.value || 'A4');
@@ -194,6 +218,7 @@ async function init() {
     noticeEl.classList.remove('hidden');
   }
 
+  applyPosterTemplate(eventData);
   const guestUrl = buildGuestUrl(slug);
   guestUrlEl.textContent = guestUrl;
   if (!drawQr(qrCanvas, guestUrl, 1024)) {

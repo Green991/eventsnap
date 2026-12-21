@@ -81,6 +81,8 @@ const openEventLink = document.getElementById('openEventLink');
 const openWallLink = document.getElementById('openWallLink');
 const downloadQrBtn = document.getElementById('downloadQrBtn');
 const posterLink = document.getElementById('posterLink');
+const posterPreview = document.getElementById('posterPreview');
+const posterTemplateStatus = document.getElementById('posterTemplateStatus');
 const confirmModal = document.getElementById('confirmModal');
 const confirmTitle = document.getElementById('confirmTitle');
 const confirmMessage = document.getElementById('confirmMessage');
@@ -1130,6 +1132,7 @@ createEventForm.addEventListener('submit', async (e) => {
             status: 'active',
             moderation_mode: 'off',
             allow_gallery_uploads: false,
+            poster_template: theme === 'gym' ? 'energia' : 'clasico',
             created_at: serverTimestamp()
         };
 
@@ -1291,6 +1294,65 @@ function buildPosterUrl(slug) {
     return `${window.location.origin}${base}/poster/${encodeURIComponent(slug)}`;
 }
 
+const POSTER_TEMPLATES = ['clasico', 'editorial', 'botanico', 'energia', 'podio'];
+const POSTER_TEMPLATE_LABELS = {
+    clasico: 'Clásico dorado', editorial: 'Editorial crema',
+    botanico: 'Marco botánico', energia: 'Energía', podio: 'Podio'
+};
+
+function normalizePosterTemplate(value, theme) {
+    if (POSTER_TEMPLATES.includes(value)) return value;
+    return theme === 'gym' ? 'energia' : 'clasico';
+}
+
+function syncPosterTemplateUI(event) {
+    if (!event) return;
+    const template = normalizePosterTemplate(event.poster_template, event.theme);
+    document.querySelectorAll('[data-poster-template]').forEach((thumb) => {
+        thumb.setAttribute('aria-checked', String(thumb.dataset.posterTemplate === template));
+    });
+    if (posterPreview && event.slug) {
+        const src = `${buildPosterUrl(event.slug)}?template=${template}&preview=1`;
+        if (posterPreview.dataset.src !== src) {
+            posterPreview.dataset.src = src;
+            posterPreview.src = src;
+        }
+    }
+    if (posterTemplateStatus) {
+        posterTemplateStatus.textContent = `Plantilla actual: ${POSTER_TEMPLATE_LABELS[template]}.`;
+    }
+}
+
+document.querySelectorAll('[data-poster-template]').forEach((thumb) => {
+    thumb.addEventListener('click', async () => {
+        if (!currentEvent) return;
+        const template = normalizePosterTemplate(thumb.dataset.posterTemplate, currentEvent.theme);
+        const current = normalizePosterTemplate(currentEvent.poster_template, currentEvent.theme);
+        if (template === current) return;
+        diag('cartel: elegir plantilla', template);
+        // Previa inmediata con la plantilla elegida, antes de guardar.
+        document.querySelectorAll('[data-poster-template]').forEach((item) => {
+            item.setAttribute('aria-checked', String(item === thumb));
+            item.disabled = true;
+        });
+        if (posterPreview && currentEvent.slug) {
+            const src = `${buildPosterUrl(currentEvent.slug)}?template=${template}&preview=1`;
+            posterPreview.dataset.src = src;
+            posterPreview.src = src;
+        }
+        if (posterTemplateStatus) posterTemplateStatus.textContent = 'Guardando plantilla…';
+        const ok = await updateCurrentEvent(
+            { poster_template: template },
+            'Diseño de cartel guardado'
+        );
+        diag(ok ? 'cartel: plantilla guardada' : 'cartel: error al guardar plantilla', template);
+        if (!ok && posterTemplateStatus) {
+            posterTemplateStatus.textContent = 'No se pudo guardar la plantilla; se ha restaurado la anterior.';
+        }
+        document.querySelectorAll('[data-poster-template]').forEach((item) => { item.disabled = false; });
+    });
+});
+
 function buildWhatsAppUrl(text) {
     return `https://wa.me/?text=${encodeURIComponent(text)}`;
 }
@@ -1313,6 +1375,7 @@ function syncEventSettingsUI(event) {
         eventDateDisplay.textContent = dateText ? `Fecha: ${dateText}` : 'Sin fecha indicada';
     }
     if (editEventDate) editEventDate.value = isValidEventDate(event.event_date) ? event.event_date : '';
+    syncPosterTemplateUI(event);
     if (moderationSelect) moderationSelect.value = normalizeModerationMode(event.moderation_mode);
     if (galleryUploadsSelect) galleryUploadsSelect.value = event.allow_gallery_uploads === true ? 'on' : 'off';
     if (closeEventBtn) closeEventBtn.classList.toggle('hidden', status !== 'active');
