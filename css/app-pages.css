@@ -153,7 +153,7 @@ legend.form-label { padding: 0; }
   min-height: 44px;
 }
 .theme-option:hover { border-color: var(--es-accent); }
-.theme-option.selected, .theme-option:has(input:checked) {
+.theme-option:has(input:checked) {
   border-color: var(--es-primary); background: var(--es-surface-muted);
   box-shadow: 0 0 0 3px rgba(184, 134, 11, .25);
 }
