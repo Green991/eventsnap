@@ -28,6 +28,10 @@ const guestUrlEl = document.getElementById('posterGuestUrl');
 const sizeSelect = document.getElementById('posterSize');
 const printBtn = document.getElementById('printPosterBtn');
 
+// Previa del panel: ocultar la barra desde el primer instante, sin destello.
+const initialParams = new URLSearchParams(window.location.search);
+if (initialParams.has('preview')) document.body.classList.add('poster-preview');
+
 function readSlugFromLocation() {
   const params = new URLSearchParams(window.location.search);
   let slug = params.get('slug');
@@ -163,7 +167,8 @@ function applyPosterTemplate(eventData) {
 
 sizeSelect?.addEventListener('change', () => applyPosterSize(sizeSelect.value));
 printBtn?.addEventListener('click', () => window.print());
-applyPosterSize(sizeSelect?.value || 'A4');
+applyPosterSize(initialParams.get('size') || sizeSelect?.value || 'A4');
+if (sizeSelect && initialParams.get('size')) sizeSelect.value = initialParams.get('size') === 'A5' ? 'A5' : 'A4';
 
 async function init() {
   const slug = readSlugFromLocation();

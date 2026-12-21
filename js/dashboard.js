@@ -83,6 +83,7 @@ const downloadQrBtn = document.getElementById('downloadQrBtn');
 const posterLink = document.getElementById('posterLink');
 const posterPreview = document.getElementById('posterPreview');
 const posterTemplateStatus = document.getElementById('posterTemplateStatus');
+const posterSizeSelect = document.getElementById('posterSizeSelect');
 const confirmModal = document.getElementById('confirmModal');
 const confirmTitle = document.getElementById('confirmTitle');
 const confirmMessage = document.getElementById('confirmMessage');
@@ -1312,7 +1313,7 @@ function syncPosterTemplateUI(event) {
         thumb.setAttribute('aria-checked', String(thumb.dataset.posterTemplate === template));
     });
     if (posterPreview && event.slug) {
-        const src = `${buildPosterUrl(event.slug)}?template=${template}&preview=1`;
+        const src = `${buildPosterUrl(event.slug)}?template=${template}&preview=1&size=${posterSizeSelect?.value || 'A4'}`;
         if (posterPreview.dataset.src !== src) {
             posterPreview.dataset.src = src;
             posterPreview.src = src;
@@ -1336,7 +1337,7 @@ document.querySelectorAll('[data-poster-template]').forEach((thumb) => {
             item.disabled = true;
         });
         if (posterPreview && currentEvent.slug) {
-            const src = `${buildPosterUrl(currentEvent.slug)}?template=${template}&preview=1`;
+            const src = `${buildPosterUrl(currentEvent.slug)}?template=${template}&preview=1&size=${posterSizeSelect?.value || 'A4'}`;
             posterPreview.dataset.src = src;
             posterPreview.src = src;
         }
@@ -1351,6 +1352,11 @@ document.querySelectorAll('[data-poster-template]').forEach((thumb) => {
         }
         document.querySelectorAll('[data-poster-template]').forEach((item) => { item.disabled = false; });
     });
+});
+
+posterSizeSelect?.addEventListener('change', () => {
+    diag('cartel: tamaño', posterSizeSelect.value);
+    if (currentEvent) syncPosterTemplateUI(currentEvent);
 });
 
 function buildWhatsAppUrl(text) {

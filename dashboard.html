@@ -164,8 +164,15 @@
                 <button type="button" class="poster-thumb poster-thumb--podio" data-poster-template="podio" role="radio" aria-checked="false"><span class="poster-thumb-mock" aria-hidden="true"><span class="mock-title"></span><span class="mock-qr"></span><span class="mock-line"></span><span class="mock-line short"></span></span><span class="poster-thumb-name">Podio</span><span class="poster-thumb-kind">Deportivo</span></button>
               </div>
               <p id="posterTemplateStatus" class="hint" role="status"></p>
+              <div class="poster-size-row">
+                <label for="posterSizeSelect">Tamaño de impresión</label>
+                <select id="posterSizeSelect">
+                  <option value="A4" selected>A4</option>
+                  <option value="A5">A5</option>
+                </select>
+              </div>
               <div class="poster-preview-wrap">
-                <iframe id="posterPreview" title="Vista previa del cartel del evento" loading="lazy"></iframe>
+                <iframe id="posterPreview" title="Vista previa del cartel del evento"></iframe>
               </div>
             </div>
 
