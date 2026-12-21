@@ -477,3 +477,5 @@ a, .link-url, code { overflow-wrap: anywhere; }
   .main-image { max-height: 62dvh; }
   .wall-status { width: 100%; text-align: center; }
 }
+
+body.creating-event .mobile-nav { display: none; }
