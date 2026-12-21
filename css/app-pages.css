@@ -479,3 +479,61 @@ a, .link-url, code { overflow-wrap: anywhere; }
 }
 
 body.creating-event .mobile-nav { display: none; }
+
+/* Selector de plantilla de cartel con previa (2026-12-21) */
+.poster-picker { margin-top: 1.2rem; }
+.poster-picker h4 { text-align: center; }
+.poster-thumbs {
+  display: flex; gap: .7rem; overflow-x: auto; padding: .4rem .2rem .7rem;
+  scroll-snap-type: x mandatory; scrollbar-width: none;
+}
+.poster-thumbs::-webkit-scrollbar { display: none; }
+.poster-thumb {
+  flex: 0 0 7.2rem; scroll-snap-align: start; cursor: pointer; font: inherit;
+  background: var(--es-surface); border: 2px solid var(--es-border);
+  border-radius: 1rem; padding: .55rem .55rem .7rem; text-align: center;
+  display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  min-height: 44px; color: var(--es-text);
+}
+.poster-thumb[aria-checked="true"] {
+  border-color: var(--es-primary);
+  box-shadow: 0 0 0 3px rgba(184, 134, 11, .25);
+}
+.poster-thumb-mock {
+  width: 100%; aspect-ratio: 210 / 297; border-radius: .45rem;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: .35rem; padding: .5rem .4rem; box-sizing: border-box; background: #fffdf8;
+  border: 2px solid #b8860b;
+}
+.mock-title { width: 75%; height: .55rem; border-radius: 3px; background: #2b2519; }
+.mock-qr {
+  width: 46%; aspect-ratio: 1; border-radius: 4px; background: #fff;
+  border: 2px solid #e7dcc0;
+  background-image: repeating-conic-gradient(#111 0 25%, #fff 0 50%);
+  background-size: 8px 8px;
+}
+.mock-line { width: 85%; height: .32rem; border-radius: 3px; background: #8a7d5c; }
+.mock-line.short { width: 60%; }
+.poster-thumb--editorial .poster-thumb-mock { background: #faf5ea; border: 1px solid #cbbd97; }
+.poster-thumb--botanico .poster-thumb-mock { background: #f7f8f1; border-color: #7d8c5c; }
+.poster-thumb--botanico .mock-title { background: #3f4a2c; }
+.poster-thumb--energia .poster-thumb-mock { background: #10151f; border-color: #a3e635; }
+.poster-thumb--energia .mock-title { background: #f4f6f0; }
+.poster-thumb--energia .mock-line { background: #a3e635; }
+.poster-thumb--podio .poster-thumb-mock {
+  border-color: #1d4ed8;
+  background: linear-gradient(180deg, #1d4ed8 0 6%, #f8fafc 6% 94%, #dc2626 94% 100%);
+}
+.poster-thumb--podio .mock-title { background: #16213a; }
+.poster-thumb-name { font-weight: 700; font-size: .88rem; line-height: 1.2; }
+.poster-thumb-kind { font-size: .75rem; color: var(--es-muted, #6b6250); }
+.poster-preview-wrap { display: flex; justify-content: center; margin-top: .4rem; }
+#posterPreview {
+  width: min(100%, 26rem); aspect-ratio: 210 / 300; border: 0;
+  border-radius: 1rem; background: var(--es-surface-muted, #ece4d2);
+}
+@media (min-width: 64rem) {
+  .poster-thumbs { display: grid; grid-template-columns: repeat(5, 1fr); overflow: visible; }
+  .poster-thumb { flex: none; }
+  #posterPreview { width: min(100%, 30rem); }
+}

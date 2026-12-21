@@ -153,6 +153,22 @@
               <a id="posterLink" href="#" target="_blank" rel="noopener" class="btn btn-ghost btn-compact">Cartel imprimible</a>
             </div>
 
+            <div class="poster-picker">
+              <h4>Diseño del cartel</h4>
+              <p class="hint">Elige una plantilla y mira cómo queda tu cartel con tu QR antes de imprimirlo.</p>
+              <div class="poster-thumbs" role="radiogroup" aria-label="Plantilla del cartel">
+                <button type="button" class="poster-thumb poster-thumb--clasico" data-poster-template="clasico" role="radio" aria-checked="false"><span class="poster-thumb-mock" aria-hidden="true"><span class="mock-title"></span><span class="mock-qr"></span><span class="mock-line"></span><span class="mock-line short"></span></span><span class="poster-thumb-name">Clásico dorado</span><span class="poster-thumb-kind">Boda / Elegante</span></button>
+                <button type="button" class="poster-thumb poster-thumb--editorial" data-poster-template="editorial" role="radio" aria-checked="false"><span class="poster-thumb-mock" aria-hidden="true"><span class="mock-title"></span><span class="mock-qr"></span><span class="mock-line"></span><span class="mock-line short"></span></span><span class="poster-thumb-name">Editorial crema</span><span class="poster-thumb-kind">Boda / Elegante</span></button>
+                <button type="button" class="poster-thumb poster-thumb--botanico" data-poster-template="botanico" role="radio" aria-checked="false"><span class="poster-thumb-mock" aria-hidden="true"><span class="mock-title"></span><span class="mock-qr"></span><span class="mock-line"></span><span class="mock-line short"></span></span><span class="poster-thumb-name">Marco botánico</span><span class="poster-thumb-kind">Boda / Elegante</span></button>
+                <button type="button" class="poster-thumb poster-thumb--energia" data-poster-template="energia" role="radio" aria-checked="false"><span class="poster-thumb-mock" aria-hidden="true"><span class="mock-title"></span><span class="mock-qr"></span><span class="mock-line"></span><span class="mock-line short"></span></span><span class="poster-thumb-name">Energía</span><span class="poster-thumb-kind">Deportivo</span></button>
+                <button type="button" class="poster-thumb poster-thumb--podio" data-poster-template="podio" role="radio" aria-checked="false"><span class="poster-thumb-mock" aria-hidden="true"><span class="mock-title"></span><span class="mock-qr"></span><span class="mock-line"></span><span class="mock-line short"></span></span><span class="poster-thumb-name">Podio</span><span class="poster-thumb-kind">Deportivo</span></button>
+              </div>
+              <p id="posterTemplateStatus" class="hint" role="status"></p>
+              <div class="poster-preview-wrap">
+                <iframe id="posterPreview" title="Vista previa del cartel del evento" loading="lazy"></iframe>
+              </div>
+            </div>
+
             <h4>Almacenamiento</h4>
             <div class="storage-container" role="img" aria-label="Espacio de almacenamiento usado">
               <div id="storageBar" class="storage-bar"></div>

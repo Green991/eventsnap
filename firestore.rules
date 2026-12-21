@@ -72,7 +72,8 @@ service cloud.firestore {
       return data.keys().hasOnly([
           'name', 'slug', 'theme', 'owner_uid', 'media_provider',
           'wall_photo_duration_sec', 'created_at',
-          'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads'
+          'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads',
+          'poster_template'
         ])
         && data.keys().hasAll([
           'name', 'slug', 'theme', 'owner_uid', 'media_provider',
@@ -94,7 +95,10 @@ service cloud.firestore {
         && (!('moderation_mode' in data)
           || data.moderation_mode in ['off', 'approval'])
         && (!('allow_gallery_uploads' in data)
-          || data.allow_gallery_uploads is bool);
+          || data.allow_gallery_uploads is bool)
+        && (!('poster_template' in data)
+          || data.poster_template in
+            ['clasico', 'editorial', 'botanico', 'energia', 'podio']);
     }
 
     function eventAcceptsUploads(event) {
@@ -284,12 +288,14 @@ service cloud.firestore {
         && isHost()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
           'name', 'theme', 'media_provider', 'wall_photo_duration_sec',
-          'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads'
+          'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads',
+          'poster_template'
         ])
         && request.resource.data.keys().hasOnly(
           resource.data.keys().concat([
             'name', 'theme', 'media_provider', 'wall_photo_duration_sec',
-            'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads'
+            'event_date', 'status', 'moderation_mode', 'allow_gallery_uploads',
+            'poster_template'
           ])
         )
         && (!('name' in request.resource.data)
@@ -312,6 +318,9 @@ service cloud.firestore {
           || request.resource.data.moderation_mode in ['off', 'approval'])
         && (!('allow_gallery_uploads' in request.resource.data)
           || request.resource.data.allow_gallery_uploads is bool)
+        && (!('poster_template' in request.resource.data)
+          || request.resource.data.poster_template in
+            ['clasico', 'editorial', 'botanico', 'energia', 'podio'])
         && request.resource.data.slug == resource.data.slug
         && request.resource.data.owner_uid == resource.data.owner_uid
         && (!('created_at' in resource.data)

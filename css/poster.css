@@ -130,3 +130,60 @@ body { background: var(--color-surface-muted, #ece4d2); }
   .poster-steps li { margin: .2em 0; }
   .poster-url { font-size: .72rem; padding-top: .3em; }
 }
+
+/* Plantillas de cartel (2026-12-21): misma geometría verificada A4/A5,
+   solo cambian colores, marcos y tipografía. Nada de tamaños nuevos. */
+body.poster-preview .toolbar { display: none; }
+body.poster-preview .poster-wrap { padding: .5rem .25rem 1rem; }
+body.poster-preview .poster { width: min(96vw, 30rem); }
+
+/* Editorial crema: sin marco dorado, hairline y título con más aire */
+.poster--editorial { background: #faf5ea; }
+.poster--editorial .poster-frame { border: 1px solid #cbbd97; outline: none; }
+.poster--editorial .poster-brand { letter-spacing: .38em; color: #a07d2c; }
+.poster--editorial .poster-title { letter-spacing: .01em; }
+.poster--editorial .poster-qr-box { border-color: #e2d5b3; border-radius: 6px; }
+.poster--editorial .poster-steps li::before { background: #a07d2c; }
+
+/* Marco botánico: doble marco verde salvia con esquinas suaves */
+.poster--botanico { background: #f7f8f1; }
+.poster--botanico .poster-frame {
+  border: 2px solid #7d8c5c; outline: 1px solid #c9d2ae; outline-offset: 6px;
+  background:
+    radial-gradient(circle at 0 0, rgba(125,140,92,.28) 0 2.2rem, transparent 2.3rem),
+    radial-gradient(circle at 100% 0, rgba(125,140,92,.28) 0 2.2rem, transparent 2.3rem),
+    radial-gradient(circle at 0 100%, rgba(125,140,92,.28) 0 2.2rem, transparent 2.3rem),
+    radial-gradient(circle at 100% 100%, rgba(125,140,92,.28) 0 2.2rem, transparent 2.3rem);
+}
+.poster--botanico .poster-brand { color: #5c6b3f; }
+.poster--botanico .poster-date, .poster--botanico .poster-url { color: #5c6650; }
+.poster--botanico .poster-qr-box { border-color: #c9d2ae; }
+.poster--botanico .poster-steps li::before { background: #5c6b3f; }
+
+/* Energía (deportivo): fondo oscuro, acento lima, tipo contundente */
+.poster--energia { background: #10151f; color: #f4f6f0; }
+.poster--energia .poster-frame { border: 2px solid #a3e635; outline: 1px solid #2b3648; outline-offset: 6px; }
+.poster--energia .poster-brand { color: #a3e635; }
+.poster--energia .poster-title, .poster--energia .poster-headline {
+  font-family: inherit; font-weight: 800; text-transform: uppercase; letter-spacing: .01em;
+}
+.poster--energia .poster-date, .poster--energia .poster-url { color: #b9c2b2; }
+.poster--energia .poster-qr-box { border-color: #a3e635; border-radius: 14px; }
+.poster--energia .poster-steps li::before { background: #a3e635; color: #10151f; }
+.poster--energia .poster-notice { background: #2a2f14; border-color: #a3e635; color: #eef7d8; }
+
+/* Podio (deportivo): claro con franjas azul/rojo arriba y abajo */
+.poster--podio {
+  background:
+    linear-gradient(180deg, #1d4ed8 0 2.2%, #f8fafc 2.2% 3.4%, transparent 3.4% 96.6%, #dc2626 96.6% 97.8%, #1d4ed8 97.8% 100%),
+    #f8fafc;
+  color: #16213a;
+}
+.poster--podio .poster-frame { border: 2px solid #1d4ed8; outline: none; }
+.poster--podio .poster-brand { color: #1d4ed8; }
+.poster--podio .poster-title, .poster--podio .poster-headline {
+  font-family: inherit; font-weight: 800; text-transform: uppercase;
+}
+.poster--podio .poster-date, .poster--podio .poster-url { color: #475569; }
+.poster--podio .poster-qr-box { border-color: #bfdbfe; border-radius: 14px; }
+.poster--podio .poster-steps li::before { background: #dc2626; }
