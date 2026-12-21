@@ -248,8 +248,9 @@ body.create-preview-wedding .create-wrap .dash-card { border-top: 4px solid var(
 /* Toast, confirmación, lightbox */
 .toast {
   position: fixed; right: 1.25rem; bottom: 1.25rem; z-index: 999;
+  width: auto; box-sizing: border-box; text-align: center;
   background: var(--es-text); color: var(--es-bg); border-radius: var(--es-radius-md);
-  padding: .85rem 1.1rem; box-shadow: var(--es-shadow); max-width: 22rem;
+  padding: .85rem 1.1rem; box-shadow: var(--es-shadow); max-width: min(22rem, calc(100vw - 2rem));
 }
 .toast.error { background: var(--es-danger); color: #fff; }
 .confirm-backdrop {
