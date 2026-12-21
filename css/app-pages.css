@@ -537,3 +537,6 @@ body.creating-event .mobile-nav { display: none; }
   .poster-thumb { flex: none; }
   #posterPreview { width: min(100%, 30rem); }
 }
+
+.poster-size-row { display: flex; align-items: center; gap: .6rem; justify-content: center; margin: .4rem 0; font-weight: 600; }
+.poster-size-row select { min-height: 44px; border-radius: .7rem; padding: 0 .8rem; }
