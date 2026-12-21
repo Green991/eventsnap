@@ -211,6 +211,7 @@ function setupEventSelector() {
 }
 
 function showCreateView() {
+    document.body.classList.add('creating-event');
     dashboardSection.classList.add('hidden');
     createEventSection.classList.remove('hidden');
 
@@ -228,6 +229,7 @@ async function showDashboardView(event) {
     }
 
     currentEvent = event;
+    document.body.classList.remove('creating-event');
     closeInlineNameEditor();
     createEventSection.classList.add('hidden');
     dashboardSection.classList.remove('hidden');
@@ -288,6 +290,7 @@ async function showDashboardView(event) {
 }
 
 function showEmptyDashboardView() {
+    document.body.classList.remove('creating-event');
     currentEvent = null;
     createEventSection.classList.add('hidden');
     dashboardSection.classList.remove('hidden');
